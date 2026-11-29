@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 
 use super::*;
+mod caps;
 mod sidecar;
 mod manifest;
 
