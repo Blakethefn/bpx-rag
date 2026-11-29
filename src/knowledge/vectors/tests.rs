@@ -1,6 +1,7 @@
+mod cache;
 mod candidates;
 
-use super::{index_scope, IndexScope, RETRIEVAL_ANN_THRESHOLD};
+use super::scope::{index_scope, IndexScope, RETRIEVAL_ANN_THRESHOLD};
 
 #[test]
 fn small_unrestricted_scope_uses_exact_vector_scoring() {

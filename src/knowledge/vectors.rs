@@ -2,13 +2,14 @@ use anyhow::Result;
 
 use super::ann;
 
+pub(in crate::knowledge) mod cache;
 mod candidates;
+mod scope;
 
 #[cfg(test)]
 mod tests;
 
-// Release scaling crossed from exact-faster at 10k to ANN-faster at 16,384 vectors.
-const RETRIEVAL_ANN_THRESHOLD: i64 = 16_384;
+use scope::{index_scope, IndexScope};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct VectorIndexState {
@@ -17,6 +18,12 @@ pub(super) struct VectorIndexState {
     generation: i64,
     database_id: String,
     source_id: Option<i64>,
+}
+
+enum Prepared {
+    Current,
+    Cached(VectorIndexState),
+    Fresh(VectorIndexState, Option<ann::VectorIndex>),
 }
 
 impl super::KnowledgeStore {
@@ -33,7 +40,7 @@ impl super::KnowledgeStore {
                 self.ensure_vector_index_for_source(model_id, dimensions, label)
             }
             IndexScope::Exact => {
-                self.clear_vector_index();
+                self.park_active_index();
                 Ok(())
             }
         }
@@ -46,7 +53,7 @@ impl super::KnowledgeStore {
         source_label: &str,
     ) -> Result<()> {
         let Some(source) = self.get_source(source_label)? else {
-            self.clear_vector_index();
+            self.park_active_index();
             return Ok(());
         };
         self.ensure_vector_index_scope(model_id, dimensions, Some(source.id))
@@ -63,25 +70,13 @@ impl super::KnowledgeStore {
         source_id: Option<i64>,
     ) -> Result<()> {
         self.conn.execute_batch("BEGIN")?;
-        let result = (|| -> Result<(VectorIndexState, Option<ann::VectorIndex>)> {
-            let (global_generation, database_id) = self.conn.query_row(
-                "SELECT generation, database_id FROM knowledge_embedding_state WHERE state_id = 1",
-                [],
-                |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)),
-            )?;
-            let generation = match source_id {
-                Some(source_id) => ann::source_generation(&self.conn, source_id)?,
-                None => global_generation,
-            };
-            let state = VectorIndexState {
-                model_id: model_id.to_string(),
-                dimensions,
-                generation,
-                database_id,
-                source_id,
-            };
+        let prepared = (|| -> Result<Prepared> {
+            let state = desired_state(self, model_id, dimensions, source_id)?;
             if self.vector_index_state.as_ref() == Some(&state) {
-                return Ok((state, None));
+                return Ok(Prepared::Current);
+            }
+            if self.vector_index_cache.contains(&state) {
+                return Ok(Prepared::Cached(state));
             }
             let index = ann::VectorIndex::load_or_build_scoped(
                 &self.conn,
@@ -92,15 +87,12 @@ impl super::KnowledgeStore {
                 &state.database_id,
                 state.source_id,
             )?;
-            Ok((state, index))
+            Ok(Prepared::Fresh(state, index))
         })();
-        match result {
-            Ok((state, index)) => {
+        match prepared {
+            Ok(prepared) => {
                 self.conn.execute_batch("COMMIT")?;
-                if self.vector_index_state.as_ref() != Some(&state) {
-                    self.vector_index = index;
-                    self.vector_index_state = Some(state);
-                }
+                self.apply_prepared(prepared);
                 Ok(())
             }
             Err(error) => {
@@ -110,31 +102,48 @@ impl super::KnowledgeStore {
         }
     }
 
+    fn apply_prepared(&mut self, prepared: Prepared) {
+        match prepared {
+            Prepared::Current => self.vector_index_cache.touch(),
+            Prepared::Cached(state) => self.install_cached(state),
+            Prepared::Fresh(state, index) => self.install_fresh(state, index),
+        }
+    }
+
     pub(crate) fn clear_vector_index(&mut self) {
         self.vector_index = None;
         self.vector_index_state = None;
     }
 
     pub(crate) fn vector_index_memory_usage(&self) -> usize {
-        self.vector_index
+        let active = self
+            .vector_index
             .as_ref()
-            .map_or(0, ann::VectorIndex::memory_usage_bytes)
+            .map_or(0, ann::VectorIndex::memory_usage_bytes);
+        active + self.vector_index_cache.parked_bytes()
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum IndexScope<'a> {
-    Exact,
-    Source(&'a str),
-    Global,
-}
-
-fn index_scope<'a>(source_label: Option<&'a str>, scoped_embedding_count: i64) -> IndexScope<'a> {
-    if scoped_embedding_count < RETRIEVAL_ANN_THRESHOLD {
-        IndexScope::Exact
-    } else if let Some(source_label) = source_label {
-        IndexScope::Source(source_label)
-    } else {
-        IndexScope::Global
-    }
+fn desired_state(
+    store: &super::KnowledgeStore,
+    model_id: &str,
+    dimensions: usize,
+    source_id: Option<i64>,
+) -> Result<VectorIndexState> {
+    let (global_generation, database_id) = store.conn.query_row(
+        "SELECT generation, database_id FROM knowledge_embedding_state WHERE state_id = 1",
+        [],
+        |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)),
+    )?;
+    let generation = match source_id {
+        Some(source_id) => ann::source_generation(&store.conn, source_id)?,
+        None => global_generation,
+    };
+    Ok(VectorIndexState {
+        model_id: model_id.to_string(),
+        dimensions,
+        generation,
+        database_id,
+        source_id,
+    })
 }

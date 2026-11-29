@@ -10,6 +10,7 @@ fn store_over(conn: rusqlite::Connection) -> KnowledgeStore {
         vector_index_dir: None,
         vector_index: None,
         vector_index_state: None,
+        vector_index_cache: Default::default(),
         fuzzy_cache: Default::default(),
         query_embedding_cache: Default::default(),
     }

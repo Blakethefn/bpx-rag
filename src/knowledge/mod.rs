@@ -35,6 +35,7 @@ pub struct KnowledgeStore {
     vector_index_dir: Option<std::path::PathBuf>,
     vector_index: Option<ann::VectorIndex>,
     vector_index_state: Option<VectorIndexState>,
+    vector_index_cache: vectors::cache::VectorIndexCache,
     fuzzy_cache: query::VocabularyCache,
     query_embedding_cache: QueryEmbeddingCache,
 }
@@ -61,6 +62,7 @@ impl KnowledgeStore {
             vector_index_dir,
             vector_index: None,
             vector_index_state: None,
+            vector_index_cache: Default::default(),
             fuzzy_cache: Default::default(),
             query_embedding_cache: Default::default(),
         })
@@ -91,6 +93,7 @@ impl KnowledgeStore {
             vector_index_dir: path.parent().map(|parent| parent.join("ann-indexes")),
             vector_index: None,
             vector_index_state: None,
+            vector_index_cache: Default::default(),
             fuzzy_cache: Default::default(),
             query_embedding_cache: Default::default(),
         })
@@ -112,6 +115,7 @@ pub(crate) fn open_in_memory() -> anyhow::Result<KnowledgeStore> {
         vector_index_dir: None,
         vector_index: None,
         vector_index_state: None,
+        vector_index_cache: Default::default(),
         fuzzy_cache: Default::default(),
         query_embedding_cache: Default::default(),
     })
