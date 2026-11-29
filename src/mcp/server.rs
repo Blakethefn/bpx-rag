@@ -1,25 +1,17 @@
 use anyhow::Result;
 use serde_json::{json, Value};
-use std::io::{self, BufReader};
 use std::path::Path;
 
-use super::{tools, transport};
+use super::tools;
 use crate::app::RagApp;
 
 pub fn run(project_dir: &Path) -> Result<()> {
-    start_watcher();
-    let stdin = io::stdin();
-    let mut reader = BufReader::new(stdin.lock());
-    let mut stdout = io::stdout().lock();
-    let mut app: Option<RagApp> = None;
-
-    while let Some(message) = transport::read_message(&mut reader)? {
-        let request: Value = serde_json::from_str(&message)?;
-        if let Some(response) = dispatch(&request, project_dir, &mut app) {
-            transport::write_message(&mut stdout, &response.to_string())?;
-        }
+    if super::daemon::in_process() {
+        start_watcher();
+        super::daemon::listen(project_dir)
+    } else {
+        super::daemon::proxy(project_dir)
     }
-    Ok(())
 }
 
 fn start_watcher() {
@@ -51,7 +43,11 @@ fn start_watcher() {
     });
 }
 
-fn dispatch(request: &Value, project_dir: &Path, app: &mut Option<RagApp>) -> Option<Value> {
+pub(super) fn dispatch(
+    request: &Value,
+    project_dir: &Path,
+    app: &mut Option<RagApp>,
+) -> Option<Value> {
     let method = request["method"].as_str().unwrap_or("");
     let id = request.get("id").cloned();
     match method {

@@ -1,3 +1,4 @@
+mod daemon;
 mod handlers;
 pub mod server;
 pub mod tools;
