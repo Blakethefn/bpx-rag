@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use super::super::*;
 use super::{sample_database, vector_for, TEST_DIMENSIONS, TEST_MODEL};
 
+mod generation;
 mod replay;
 
 #[test]

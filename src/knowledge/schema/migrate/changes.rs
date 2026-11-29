@@ -6,6 +6,7 @@ const TRIGGERS: [&str; 3] = [
     "knowledge_embeddings_generation_update",
     "knowledge_embeddings_generation_delete",
 ];
+const SOURCE_MARKER: &str = "embedding_change_source_v1";
 
 pub(in crate::knowledge::schema) fn ensure_embedding_change_tracking(
     conn: &Connection,
@@ -46,6 +47,42 @@ pub(in crate::knowledge::schema) fn ensure_embedding_change_tracking(
             SET generation = last_insert_rowid() WHERE state_id = 1;
          END;",
     )?;
+    backfill_change_sources(conn)?;
+    Ok(())
+}
+
+fn backfill_change_sources(conn: &Connection) -> Result<()> {
+    let done: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM knowledge_index_meta WHERE key = ?1)",
+        [SOURCE_MARKER],
+        |row| row.get(0),
+    )?;
+    if done {
+        return Ok(());
+    }
+    conn.execute_batch("BEGIN IMMEDIATE")?;
+    let result = (|| -> Result<()> {
+        conn.execute(
+            "UPDATE knowledge_embedding_changes
+             SET source_id = knowledge_chunk_meta.source_id
+             FROM knowledge_chunk_meta
+             WHERE knowledge_embedding_changes.source_id IS NULL
+               AND knowledge_embedding_changes.chunk_rowid = knowledge_chunk_meta.chunk_rowid",
+            [],
+        )?;
+        conn.execute(
+            "INSERT OR REPLACE INTO knowledge_index_meta(key, value) VALUES (?1, '1')",
+            [SOURCE_MARKER],
+        )?;
+        Ok(())
+    })();
+    match result {
+        Ok(()) => conn.execute_batch("COMMIT")?,
+        Err(error) => {
+            let _ = conn.execute_batch("ROLLBACK");
+            return Err(error);
+        }
+    }
     Ok(())
 }
 
