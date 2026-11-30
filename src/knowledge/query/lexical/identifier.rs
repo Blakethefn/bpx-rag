@@ -34,13 +34,15 @@ pub(in crate::knowledge::query) fn knowledge_identifier_search(
 
     let columns = lexical_columns("kc", "bm25(knowledge_identifiers)");
     let select = select_list(&columns);
+    // SQLite 3.51 otherwise starts at the source index and probes this FTS
+    // table once per chunk. CROSS JOIN keeps the match as the outer loop.
     let sql = format!(
         "SELECT {select}
          FROM knowledge_identifiers
-         JOIN knowledge_chunks kc ON kc.rowid = knowledge_identifiers.rowid
-         JOIN knowledge_chunk_meta kcm ON kcm.chunk_rowid = knowledge_identifiers.rowid
-         JOIN knowledge_files kf ON kf.id = kcm.file_id
-         JOIN knowledge_sources ks ON ks.id = kcm.source_id
+         CROSS JOIN knowledge_chunks kc ON kc.rowid = knowledge_identifiers.rowid
+         CROSS JOIN knowledge_chunk_meta kcm ON kcm.chunk_rowid = knowledge_identifiers.rowid
+         CROSS JOIN knowledge_files kf ON kf.id = kcm.file_id
+         CROSS JOIN knowledge_sources ks ON ks.id = kcm.source_id
          WHERE knowledge_identifiers MATCH ?{fts_idx}{meta_clause}
          ORDER BY rank
          LIMIT ?{}",
