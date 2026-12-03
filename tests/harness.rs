@@ -32,7 +32,11 @@ pub fn isolate_serve(command: &mut Command, root: &Path) -> Daemon {
     let home = root.join("home");
     std::fs::create_dir_all(&runtime).unwrap();
     std::fs::create_dir_all(&home).unwrap();
-    command.env("BPX_RUNTIME_DIR", &runtime).env("HOME", &home);
+    command
+        .env("BPX_RUNTIME_DIR", &runtime)
+        .env("HOME", &home)
+        .env_remove("XDG_STATE_HOME")
+        .env_remove("CODEX_HOME");
     Daemon { runtime }
 }
 
@@ -47,6 +51,10 @@ impl Drop for Daemon {
     fn drop(&mut self) {
         let runtime = format!("BPX_RUNTIME_DIR={}", self.runtime.display());
         let Ok(entries) = std::fs::read_dir("/proc") else {
+            eprintln!(
+                "warning: cannot read /proc, so the test daemon in {} was not stopped",
+                self.runtime.display()
+            );
             return;
         };
         for entry in entries.flatten() {
@@ -60,7 +68,8 @@ impl Drop for Daemon {
                 continue;
             };
             let vars: Vec<&[u8]> = environ.split(|byte| *byte == 0).collect();
-            let ours = vars.contains(&runtime.as_bytes()) && vars.contains(&b"BPX_RAG_DAEMON=1".as_slice());
+            let ours = vars.contains(&runtime.as_bytes())
+                && vars.contains(&b"BPX_RAG_DAEMON=1".as_slice());
             if ours {
                 let _ = Command::new("kill").arg(&pid).status();
             }
