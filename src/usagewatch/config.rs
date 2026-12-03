@@ -40,7 +40,6 @@ pub struct Config {
     pub refresh_secs: u64,
     pub claude: Vec<String>,
     pub codex: Vec<String>,
-    pub cursor: Vec<String>,
 }
 
 impl Default for Config {
@@ -54,7 +53,6 @@ impl Default for Config {
             refresh_secs: 300,
             claude: args(&["claude", "-p"]),
             codex: args(&["codex", "exec"]),
-            cursor: args(&["agent", "-p"]),
         }
     }
 }
@@ -64,7 +62,6 @@ impl Config {
         match service {
             "claude" => Some(&self.claude),
             "codex" => Some(&self.codex),
-            "cursor" => Some(&self.cursor),
             _ => None,
         }
     }
@@ -94,8 +91,6 @@ struct MoveFile {
     claude: Option<Vec<String>>,
     #[serde(default)]
     codex: Option<Vec<String>>,
-    #[serde(default)]
-    cursor: Option<Vec<String>>,
 }
 
 pub fn load() -> Result<Config> {
@@ -135,9 +130,6 @@ pub fn parse(text: &str) -> Result<Config> {
         }
         if let Some(argv) = commands.codex {
             config.codex = argv;
-        }
-        if let Some(argv) = commands.cursor {
-            config.cursor = argv;
         }
     }
     Ok(config)

@@ -19,8 +19,7 @@ fn write_board(env: &Env, claude_pct: f64, codex_pct: f64) {
             "{{\"name\":\"claude\",\"status\":\"live\",\"error\":null,",
             "\"retrieved_at\":\"{now}\",\"windows\":[{{\"name\":\"5h\",\"used_pct\":{claude_pct:.1}}}]}},",
             "{{\"name\":\"codex\",\"status\":\"live\",\"error\":null,",
-            "\"retrieved_at\":\"{now}\",\"windows\":[{{\"name\":\"5h\",\"used_pct\":{codex_pct:.1}}}]}},",
-            "{{\"name\":\"cursor\",\"status\":\"unavailable\",\"error\":null,\"windows\":[]}}",
+            "\"retrieved_at\":\"{now}\",\"windows\":[{{\"name\":\"5h\",\"used_pct\":{codex_pct:.1}}}]}}",
             "]}}"
         ),
         now = now,

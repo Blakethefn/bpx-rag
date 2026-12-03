@@ -22,8 +22,7 @@ fn write_fixture(env: &Env, mode: &str) {
             "{{\"name\":\"claude\",\"status\":\"live\",\"error\":null,",
             "\"retrieved_at\":\"{now}\",\"windows\":[{{\"name\":\"5h\",\"used_pct\":10.0}}]}},",
             "{{\"name\":\"codex\",\"status\":\"live\",\"error\":null,",
-            "\"retrieved_at\":\"{now}\",\"windows\":[{{\"name\":\"5h\",\"used_pct\":90.0}}]}},",
-            "{{\"name\":\"cursor\",\"status\":\"unavailable\",\"error\":null,\"windows\":[]}}",
+            "\"retrieved_at\":\"{now}\",\"windows\":[{{\"name\":\"5h\",\"used_pct\":90.0}}]}}",
             "]}}"
         ),
         now = now

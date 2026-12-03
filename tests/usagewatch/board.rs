@@ -115,3 +115,19 @@ fn ingest_accepts_stdin_at_exactly_one_mebibyte_for_the_size_check() {
     assert!(!text(&output).contains("too large"), "{}", text(&output));
     assert!(!board_path(&env).exists(), "invalid ingest wrote board.json");
 }
+
+#[test]
+fn ingest_rejects_the_retired_cursor_service() {
+    let env = env();
+    let output = spawn_ingest(&env, "cursor", b"{}".to_vec())
+        .wait_with_output()
+        .expect("ingest output");
+
+    assert!(!output.status.success());
+    assert!(
+        text(&output).contains("unknown service cursor"),
+        "{}",
+        text(&output)
+    );
+    assert!(!board_path(&env).exists());
+}

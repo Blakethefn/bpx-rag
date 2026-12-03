@@ -32,7 +32,7 @@ pub fn requested_service() -> Result<Option<String>> {
         return Ok(None);
     }
     match value {
-        "claude" | "codex" | "cursor" => Ok(Some(value.to_string())),
+        "claude" | "codex" => Ok(Some(value.to_string())),
         other => bail!("unknown service {other}"),
     }
 }

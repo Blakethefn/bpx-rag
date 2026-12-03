@@ -53,3 +53,10 @@ fn user_config_default_mode_applies_without_a_cwd_file() {
     let mode = mode_from(None, None, &config).unwrap();
     assert_eq!(mode, Mode::Read);
 }
+
+#[test]
+fn legacy_cursor_move_command_is_ignored() {
+    let config = parse("[move]\ncursor = [\"agent\", \"-p\"]\n").expect("legacy key still parses");
+    assert_eq!(config.command("claude"), Some(&["claude".to_string(), "-p".to_string()][..]));
+    assert!(config.command("cursor").is_none());
+}

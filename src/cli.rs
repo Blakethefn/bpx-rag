@@ -121,7 +121,7 @@ pub enum Commands {
         #[command(subcommand)]
         action: EvalAction,
     },
-    #[command(about = "Track Claude, Codex, and Cursor plan usage and report when to hand off")]
+    #[command(about = "Track Claude and Codex plan usage and report when to hand off")]
     Usagewatch {
         #[command(subcommand)]
         action: UsagewatchAction,

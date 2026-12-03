@@ -81,22 +81,6 @@ pub fn codex_windows(value: &Value) -> Result<Vec<Window>> {
     snapshot(value).context("codex document has no rate limits")
 }
 
-pub fn cursor_windows(value: &Value) -> Result<Vec<Window>> {
-    if let Some(windows) = service_windows(value) {
-        return Ok(windows);
-    }
-    let used_pct = value
-        .pointer("/planUsage/totalPercentUsed")
-        .and_then(as_f64)
-        .context("cursor usage missing planUsage.totalPercentUsed")?;
-    Ok(vec![Window {
-        name: "billing_cycle".into(),
-        used_pct,
-        resets_at: value.get("billingCycleEnd").and_then(as_unix),
-        window_minutes: None,
-    }])
-}
-
 pub fn snapshot(value: &Value) -> Option<Vec<Window>> {
     if let Some(items) = value.as_array() {
         let item = items.iter().find(|item| {

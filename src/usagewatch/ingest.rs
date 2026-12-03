@@ -15,7 +15,6 @@ pub fn ingest(store: &Store, service: &str, document: &str) -> Result<Board> {
     let windows = match service {
         "claude" => parse::claude_windows(&value)?,
         "codex" => parse::codex_windows(&value)?,
-        "cursor" => parse::cursor_windows(&value)?,
         other => anyhow::bail!("unknown service {other}"),
     };
     let lock = store.lock()?;

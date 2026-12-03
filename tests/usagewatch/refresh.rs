@@ -35,7 +35,7 @@ fn refresh_replaces_an_unreadable_board_with_a_fresh_one() {
     let services = board["services"]
         .as_array()
         .unwrap_or_else(|| panic!("board.json has no services array: {saved}"));
-    assert_eq!(services.len(), 3, "{saved}");
+    assert_eq!(services.len(), 2, "{saved}");
 }
 
 #[cfg(unix)]

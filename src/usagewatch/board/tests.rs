@@ -5,12 +5,10 @@ use chrono::{Duration, Utc};
 fn rank_orders_known_services_before_unknown() {
     assert_eq!(rank("claude"), 0);
     assert_eq!(rank("codex"), 1);
-    assert_eq!(rank("cursor"), 2);
-    assert_eq!(rank("zed"), 3);
-    assert_eq!(rank(""), 3);
+    assert_eq!(rank("zed"), 2);
+    assert_eq!(rank(""), 2);
     assert!(rank("claude") < rank("codex"));
-    assert!(rank("codex") < rank("cursor"));
-    assert!(rank("cursor") < rank("zed"));
+    assert!(rank("codex") < rank("zed"));
 }
 
 #[test]
@@ -38,4 +36,22 @@ fn window(used_pct: f64) -> Window {
         resets_at: Some(2),
         window_minutes: Some(300),
     }
+}
+
+#[test]
+fn normalize_drops_services_that_are_no_longer_supported() {
+    let now = Utc::now();
+    let board = Board {
+        retrieved_at: stamp(now),
+        services: vec![
+            live("claude", vec![window(10.0)], now),
+            live("cursor", vec![window(99.0)], now),
+        ],
+    };
+
+    let normalized = normalize(board);
+
+    assert!(find(&normalized, "cursor").is_none());
+    assert!(find(&normalized, "claude").is_some());
+    assert!(find(&normalized, "codex").is_some());
 }

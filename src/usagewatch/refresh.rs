@@ -5,7 +5,6 @@ use crate::usagewatch::board::{self, Board, Service};
 use crate::usagewatch::claude;
 use crate::usagewatch::codex;
 use crate::usagewatch::config;
-use crate::usagewatch::cursor;
 use crate::usagewatch::store::Store;
 
 type Fetch = fn(Option<&Service>, DateTime<Utc>, u64) -> Result<Service>;
@@ -52,7 +51,6 @@ fn fetch_services(existing: &Board, now: DateTime<Utc>, stale_secs: u64) -> Resu
     Ok(vec![
         service(existing, "claude", now, stale_secs, claude::fetch)?,
         service(existing, "codex", now, stale_secs, codex::fetch)?,
-        service(existing, "cursor", now, stale_secs, cursor::fetch)?,
     ])
 }
 

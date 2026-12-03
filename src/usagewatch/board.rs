@@ -54,6 +54,7 @@ pub fn empty(now: DateTime<Utc>) -> Board {
 pub use crate::usagewatch::reading::{keep, live, remembered, unavailable};
 
 pub fn normalize(mut board: Board) -> Board {
+    board.services.retain(|service| names().contains(&service.name.as_str()));
     for name in names() {
         if !board.services.iter().any(|service| service.name == name) {
             board.services.push(unavailable(name));
@@ -125,15 +126,14 @@ mod tests;
 
 pub use summary::summary;
 
-fn names() -> [&'static str; 3] {
-    ["claude", "codex", "cursor"]
+fn names() -> [&'static str; 2] {
+    ["claude", "codex"]
 }
 
 pub(crate) fn rank(name: &str) -> usize {
     match name {
         "claude" => 0,
         "codex" => 1,
-        "cursor" => 2,
-        _ => 3,
+        _ => 2,
     }
 }

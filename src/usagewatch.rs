@@ -2,7 +2,6 @@ mod board;
 mod claude;
 mod codex;
 pub(crate) mod config;
-mod cursor;
 mod decide;
 mod fixture;
 mod handoff;

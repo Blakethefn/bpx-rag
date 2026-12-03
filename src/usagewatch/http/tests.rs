@@ -30,8 +30,8 @@ fn text_reports_unreadable_body_with_label() {
         .status(200)
         .body(ureq::Body::builder().reader(FailingReader))
         .unwrap();
-    let error = text(Ok(reader), "cursor usage");
-    assert_eq!(error, Err("cursor usage response was not text".to_string()));
+    let error = text(Ok(reader), "usage");
+    assert_eq!(error, Err("usage response was not text".to_string()));
 }
 
 #[test]
@@ -41,9 +41,9 @@ fn text_maps_status_code_error_with_label() {
 }
 
 #[test]
-fn text_maps_status_code_429_with_cursor_label() {
-    let error = text(Err(ureq::Error::StatusCode(429)), "cursor usage");
-    assert_eq!(error, Err("cursor usage http 429".to_string()));
+fn text_maps_status_code_429_with_its_label() {
+    let error = text(Err(ureq::Error::StatusCode(429)), "usage");
+    assert_eq!(error, Err("usage http 429".to_string()));
 }
 
 #[test]

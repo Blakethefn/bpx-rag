@@ -41,7 +41,6 @@ fn stale_reading_does_not_checkpoint_or_move() {
         services: vec![
             aged("claude", 96.0, Status::Live, old),
             aged("codex", 10.0, Status::Live, old),
-            board::unavailable("cursor"),
         ],
     };
     let decision = run(&board, Mode::Auto, None, true);
@@ -64,13 +63,12 @@ fn auto_with_handoff_moves_to_lower_service() {
         services: vec![
             fresh("claude", "five_hour", 90.0, now),
             fresh("codex", "primary", 40.0, now),
-            fresh("cursor", "billing_cycle", 15.0, now),
         ],
     };
     let decision = run(&board, Mode::Auto, None, true);
     assert_eq!(decision.service, "claude");
     assert_eq!(decision.action, Action::Move);
-    assert_eq!(decision.destination.as_deref(), Some("cursor"));
+    assert_eq!(decision.destination.as_deref(), Some("codex"));
     assert_eq!(decision.used_pct, 90.0);
 }
 
@@ -83,7 +81,6 @@ fn at(used_pct: f64, status: Status, mode: Mode, note: bool) -> super::Decision 
         services: vec![
             claude,
             fresh("codex", "primary", 10.0, now),
-            board::unavailable("cursor"),
         ],
     };
     run(&board, mode, Some("claude"), note)
