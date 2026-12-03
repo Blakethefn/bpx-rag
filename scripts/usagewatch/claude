@@ -1,7 +1,9 @@
 #!/bin/sh
 # Claude UserPromptSubmit hook. Prints usagewatch's decision when it is not quiet.
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
-bin="$repo/target/release/bpx-rag"
+# Same binary the daemon runs: the wrapper's machine settings name it.
+[ -f "$repo/scripts/bpx-rag-cuda.env" ] && . "$repo/scripts/bpx-rag-cuda.env"
+bin="${BPX_RAG_BINARY:-$repo/target/release/bpx-rag}"
 [ -x "$bin" ] || exit 0
 export USAGEWATCH_SERVICE=claude
 out=$("$bin" usagewatch decide 2>/dev/null) || exit 0
