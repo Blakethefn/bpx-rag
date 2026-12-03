@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `bpx-rag usagewatch` reports Claude, Codex, and Cursor plan usage, and tells the current agent to write a handoff note before a limit. Subcommands: `refresh`, `status`, `decide`, `ingest --service <name>`, `run`, and `move`. The daemon starts `usagewatch run` beside the file watcher, using its own executable. Its state lives in `${XDG_STATE_HOME:-~/.local/state}/usagewatch`, and its log is `usagewatch.log` beside `bpx-rag.log`.
+
 ### Changed
 
 - CLI names. `init` writes a default config when none exists and does not change a file that is already there. `--init` still does that, and a command written after the flag is not run. The source flag on `add`, `sync`, `embed`, and `scrub` is `--source`; `--label` still works. `watch enable` and `watch disable` record the per-source setting and do not start or stop the watcher (`watch on` and `watch off` still work). `eval pool create` generates a relevance-judgment pool and `eval pool import` imports grades. `eval pool --output <file> --key-output <file>` and `eval import-pool` still work. `remove` deletes one source's indexed rows and does not delete files on disk. `scrub` deletes matching index rows and does not delete files on disk.
