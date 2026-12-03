@@ -5,13 +5,16 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn mcp_responses(fixture: &Fixture, calls: &[Value]) -> Vec<Value> {
-    let mut child = Command::new(std::env::var("CARGO_BIN_EXE_bpx-rag").unwrap())
+    let mut command = Command::new(std::env::var("CARGO_BIN_EXE_bpx-rag").unwrap());
+    command
         .arg("serve")
         .current_dir(&fixture.project)
         .env("XDG_CONFIG_HOME", &fixture.config_home)
         .env("XDG_DATA_HOME", &fixture.data_home)
         .env("XDG_CACHE_HOME", &fixture.cache_home)
-        .env_remove("HF_HOME")
+        .env_remove("HF_HOME");
+    let _daemon = crate::harness::isolate_serve(&mut command, fixture._temp.path());
+    let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

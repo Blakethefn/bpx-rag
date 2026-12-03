@@ -25,12 +25,15 @@ fn mcp_relationship_tool_scans_files_without_creating_runtime_state() {
 
     let executable = std::env::var("CARGO_BIN_EXE_bpx-rag")
         .expect("Cargo should expose the bpx-rag executable to integration tests");
-    let mut child = Command::new(executable)
+    let mut command = Command::new(executable);
+    command
         .arg("serve")
         .current_dir(project.path())
         .env("XDG_CONFIG_HOME", &config_dir)
         .env("XDG_DATA_HOME", &data_dir)
-        .env("XDG_CACHE_HOME", &cache_dir)
+        .env("XDG_CACHE_HOME", &cache_dir);
+    let _daemon = crate::harness::isolate_serve(&mut command, project.path());
+    let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
