@@ -147,6 +147,8 @@ A search does not change indexed content, but opening the database is not always
 
 RAG tools include `bpx_search`, `bpx_add` (with `include` and `exclude` arrays), `bpx_sync`, `bpx_status`, `bpx_remove`, `bpx_read`, `bpx_embed`, and `bpx_models` (status and download). Earlier builds named these `bpx_knowledge_add`, `bpx_knowledge_sync`, `bpx_knowledge_status`, `bpx_knowledge_remove`, `bpx_knowledge_read`, `bpx_embeddings`, and `bpx_file_relationships` (now `bpx_relate`); update client configuration that uses the old names. `bpx_read` accepts the cited source-relative path and line range. `bpx_watch` still takes `on`, `off`, and `status`. The CLI commands are `watch enable`, `watch disable`, `watch status`, and `watch run`; `watch on` and `watch off` are still accepted. Enable and disable record the setting for one source and do not start or stop the watcher. A watcher runs in one server or terminal per database. `bpx_symbol` (CLI: `symbol`) finds declarations by exact name, or by prefix with `prefix`, and returns every path and line range that matches. `bpx_relate` analyzes the current filesystem and does not need the RAG index.
 
+Several `serve` clients share one detached daemon. The first client starts it, and later clients attach over `bpx-rag.sock` in the runtime directory (`BPX_RUNTIME_DIR`, otherwise the XDG runtime directory). The daemon keeps the model and index caches loaded after a client closes.
+
 ## Direct file relationships
 
 ```bash
@@ -156,6 +158,39 @@ bpx-rag relate src/lib/api/quotes.ts --root /path/to/project
 The analyzer reports direct Markdown wikilinks, imports, includes, and module references with line evidence for Rust, TypeScript/JavaScript, C/C++, C#, Go, Java, Kotlin, Scala, Haskell, Erlang, Elixir, R, Julia, Perl, PowerShell, Solidity, Python, PHP, Ruby, Bash, Lua, Dart, Swift, HTML, and CSS. SQL has syntax-aware RAG chunking but no file-import extraction. Static analysis resolves local paths conservatively; it does not infer runtime behavior, symbol-level calls, or build-specific aliases. External packages and web URLs are not treated as local files.
 
 Syntax-aware Tree-sitter chunking supports 29 source grammars. Parse-error and oversized files retain the existing chunker.
+
+## Plan usage monitor
+
+`bpx-rag usagewatch` tracks Claude and Codex plan usage and reports when the current agent should write a handoff note before a limit. It is off by default. Cursor is not supported.
+
+```bash
+bpx-rag usagewatch refresh                  # poll the usage adapters and write the board
+bpx-rag usagewatch status                   # print the board as compact JSON
+bpx-rag usagewatch decide                   # print the action for the current service
+bpx-rag usagewatch ingest --service <name>  # merge one service JSON document from stdin
+bpx-rag usagewatch run                      # refresh until the parent process exits
+bpx-rag usagewatch move                     # start the next service when the mode is auto and the handoff note exists
+```
+
+Turn it on in `${XDG_CONFIG_HOME:-~/.config}/usagewatch/config.toml`. The daemon reads `enabled` only when it starts:
+
+```toml
+enabled = true
+default_mode = "checkpoint"   # read, checkpoint, or auto
+warn_pct = 70.0
+checkpoint_pct = 85.0
+refresh_secs = 300
+stale_secs = 900
+
+[move]
+claude = ["claude", "-p"]
+codex = ["codex", "exec"]
+```
+
+- The mode comes from `USAGEWATCH_MODE`, then `default_mode`, then `checkpoint`.
+- While it is off, the daemon does not poll, `decide` reports quiet, and `move` does nothing. A repo-local `.usagewatch.toml` is ignored.
+- When it is on, the daemon starts `usagewatch run` beside the file watcher. State lives in `${XDG_STATE_HOME:-~/.local/state}/usagewatch`, and the log is `usagewatch.log` beside `bpx-rag.log`.
+- To get the prompt-time note in Claude Code, add `scripts/usagewatch/claude` as a `UserPromptSubmit` command hook. It prints the decision only when it is not quiet.
 
 ## Platform support and watch limitations
 
