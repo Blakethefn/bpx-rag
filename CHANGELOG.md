@@ -4,20 +4,18 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
-
-### Removed
-
-- Cursor usage is no longer supported. The usagewatch board holds only Claude and Codex, `ingest --service cursor` is rejected, and the `[move] cursor` config key and its default `agent -p` command are gone. A legacy `cursor` key in a config file is ignored, and a cursor entry in an existing board is dropped on load.
-
 ## [0.5.0] - 2026-12-03
 
 ### Added
 
-- `bpx-rag usagewatch` reports Claude, Codex, and Cursor plan usage, and tells the current agent to write a handoff note before a limit. Subcommands: `refresh`, `status`, `decide`, `ingest --service <name>`, `run`, and `move`. The daemon starts `usagewatch run` beside the file watcher, using its own executable. Its state lives in `${XDG_STATE_HOME:-~/.local/state}/usagewatch`, and its log is `usagewatch.log` beside `bpx-rag.log`. It is off by default. Set `enabled = true` in `${XDG_CONFIG_HOME:-~/.config}/usagewatch/config.toml` to turn it on. While it is off, the daemon does not poll, `decide` reports quiet, and `move` does nothing. A repo-local `.usagewatch.toml` is ignored. Its mode comes from `USAGEWATCH_MODE`, then `default_mode` in that config file, then `checkpoint`.
+- `bpx-rag usagewatch` reports Claude and Codex plan usage, and tells the current agent to write a handoff note before a limit. Subcommands: `refresh`, `status`, `decide`, `ingest --service <name>`, `run`, and `move`. The daemon starts `usagewatch run` beside the file watcher, using its own executable. Its state lives in `${XDG_STATE_HOME:-~/.local/state}/usagewatch`, and its log is `usagewatch.log` beside `bpx-rag.log`. It is off by default. Set `enabled = true` in `${XDG_CONFIG_HOME:-~/.config}/usagewatch/config.toml` to turn it on. While it is off, the daemon does not poll, `decide` reports quiet, and `move` does nothing. A repo-local `.usagewatch.toml` is ignored. Its mode comes from `USAGEWATCH_MODE`, then `default_mode` in that config file, then `checkpoint`.
 
 - `bpx-rag serve` clients share one detached daemon. A client attaches to the runtime socket or starts a single daemon in its own session. Later clients reuse that process, and closing a client leaves the model and index cache loaded.
 - Loaded vector indexes stay cached across source switches. A small exact search no longer drops a still-valid large index. Indexes stay loaded until resident HNSW memory would pass 900 MiB, then the least recently used one is evicted.
+
+### Removed
+
+- Cursor usage is no longer supported. The usagewatch board holds only Claude and Codex, `ingest --service cursor` is rejected, and the `[move] cursor` config key and its default `agent -p` command are gone. A legacy `cursor` key in a config file is ignored, and a cursor entry in an existing board is dropped on load.
 
 ### Fixed
 
