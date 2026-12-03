@@ -6,13 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-03
+
 ### Added
 
 - `bpx-rag usagewatch` reports Claude, Codex, and Cursor plan usage, and tells the current agent to write a handoff note before a limit. Subcommands: `refresh`, `status`, `decide`, `ingest --service <name>`, `run`, and `move`. The daemon starts `usagewatch run` beside the file watcher, using its own executable. Its state lives in `${XDG_STATE_HOME:-~/.local/state}/usagewatch`, and its log is `usagewatch.log` beside `bpx-rag.log`. It is off by default. Set `enabled = true` in `${XDG_CONFIG_HOME:-~/.config}/usagewatch/config.toml` to turn it on. While it is off, the daemon does not poll, `decide` reports quiet, and `move` does nothing. A repo-local `.usagewatch.toml` is ignored. Its mode comes from `USAGEWATCH_MODE`, then `default_mode` in that config file, then `checkpoint`.
 
+- `bpx-rag serve` clients share one detached daemon. A client attaches to the runtime socket or starts a single daemon in its own session. Later clients reuse that process, and closing a client leaves the model and index cache loaded.
+- Loaded vector indexes stay cached across source switches. A small exact search no longer drops a still-valid large index. Indexes stay loaded until resident HNSW memory would pass 900 MiB, then the least recently used one is evicted.
+
 ### Changed
 
 - CLI names. `init` writes a default config when none exists and does not change a file that is already there. `--init` still does that, and a command written after the flag is not run. The source flag on `add`, `sync`, `embed`, and `scrub` is `--source`; `--label` still works. `watch enable` and `watch disable` record the per-source setting and do not start or stop the watcher (`watch on` and `watch off` still work). `eval pool create` generates a relevance-judgment pool and `eval pool import` imports grades. `eval pool --output <file> --key-output <file>` and `eval import-pool` still work. `remove` deletes one source's indexed rows and does not delete files on disk. `scrub` deletes matching index rows and does not delete files on disk.
+
+### Fixed
+
+- Identifier search keeps the FTS match as the outer loop. SQLite 3.51 probed the identifier table once per chunk.
+- Source HNSW sidecars stay current across same-count edits. Change rows that predate this fix get their `source_id` filled on the next database open, without moving the global generation.
+
+### Documentation
+
+- README covers the CUDA CPU fallback, `BPX_NO_GPU=1`, the 30 s and 3-attempt CPU retry, and the watch lease and status file location.
+- Public `benchmarks/` folder with the source-stats backfill results, the 1k and 1M synthetic dataset runs, and the scripts that render them.
 
 ## [0.4.0] - 2026-11-06
 
