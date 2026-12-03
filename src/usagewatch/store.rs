@@ -1,4 +1,4 @@
-use std::fs::{self, OpenOptions};
+use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
@@ -42,6 +42,25 @@ impl Store {
         write_private(&path, text.as_bytes())
     }
 
+    /// Takes the exclusive `board.lock`, blocking until other writers release it.
+    /// Hold the returned guard across the whole load -> modify -> save sequence.
+    pub fn lock(&self) -> Result<BoardLock<'_>> {
+        let path = self.lock_path();
+        let mut options = OpenOptions::new();
+        options.create(true).read(true).write(true).truncate(false);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let file = options
+            .open(&path)
+            .with_context(|| format!("failed to open {}", path.display()))?;
+        file.lock()
+            .with_context(|| format!("failed to lock {}", path.display()))?;
+        Ok(BoardLock { store: self, _file: file })
+    }
+
     pub fn handoff(&self) -> PathBuf {
         self.root.join("handoff.md")
     }
@@ -56,6 +75,26 @@ impl Store {
 
     fn board_path(&self) -> PathBuf {
         self.root.join("board.json")
+    }
+
+    fn lock_path(&self) -> PathBuf {
+        self.root.join("board.lock")
+    }
+}
+
+/// Holds `board.lock` for its lifetime; the lock is released on drop.
+pub struct BoardLock<'a> {
+    store: &'a Store,
+    _file: File,
+}
+
+impl BoardLock<'_> {
+    pub fn load(&self) -> Result<Board> {
+        self.store.load()
+    }
+
+    pub fn save(&self, board: &Board) -> Result<()> {
+        self.store.save(board)
     }
 }
 

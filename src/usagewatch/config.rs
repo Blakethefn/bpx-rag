@@ -32,6 +32,7 @@ impl Mode {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Config {
+    pub enabled: bool,
     pub default_mode: Mode,
     pub warn_pct: f64,
     pub checkpoint_pct: f64,
@@ -45,6 +46,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
+            enabled: false,
             default_mode: Mode::Checkpoint,
             warn_pct: 70.0,
             checkpoint_pct: 85.0,
@@ -70,6 +72,8 @@ impl Config {
 
 #[derive(Debug, Deserialize)]
 struct FileConfig {
+    #[serde(default)]
+    enabled: Option<bool>,
     #[serde(default)]
     default_mode: Option<String>,
     #[serde(default)]
@@ -107,6 +111,9 @@ pub fn load() -> Result<Config> {
 pub fn parse(text: &str) -> Result<Config> {
     let file: FileConfig = toml::from_str(text).context("failed to parse usagewatch config")?;
     let mut config = Config::default();
+    if let Some(value) = file.enabled {
+        config.enabled = value;
+    }
     if let Some(mode) = file.default_mode {
         config.default_mode = Mode::parse(&mode)?;
     }

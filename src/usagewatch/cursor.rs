@@ -87,14 +87,7 @@ fn period_body(token: &str) -> Result<String, String> {
         .header("Content-Type", "application/json")
         .header("Connect-Protocol-Version", "1")
         .send("{}");
-    match response {
-        Ok(mut response) => response
-            .body_mut()
-            .read_to_string()
-            .map_err(|_| "cursor usage response was not text".to_string()),
-        Err(ureq::Error::StatusCode(code)) => Err(format!("cursor usage http {code}")),
-        Err(_) => Err("cursor usage request failed".into()),
-    }
+    crate::usagewatch::http::text(response, "cursor usage")
 }
 
 fn parse_period(body: &str) -> Result<Vec<crate::usagewatch::board::Window>, String> {

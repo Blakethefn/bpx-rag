@@ -39,6 +39,18 @@ pub struct Input<'a> {
     pub now: DateTime<Utc>,
 }
 
+pub fn disabled(handoff: &Path) -> Decision {
+    Decision {
+        action: Action::Quiet,
+        service: "claude".into(),
+        used_pct: 0.0,
+        resets_at: None,
+        destination: None,
+        handoff: handoff.display().to_string(),
+        message: "usagewatch is disabled.".into(),
+    }
+}
+
 pub fn decide(input: &Input<'_>) -> Decision {
     let Some(service) = pick::select(input.board, input.service) else {
         return note::empty(input.handoff);
@@ -53,8 +65,7 @@ pub fn decide(input: &Input<'_>) -> Decision {
         input.mode,
         status,
         used_pct,
-        input.warn_pct,
-        input.checkpoint_pct,
+        (input.warn_pct, input.checkpoint_pct),
         ready,
         destination.is_some(),
         service.windows.is_empty(),
@@ -80,8 +91,7 @@ fn action_for(
     mode: Mode,
     status: Status,
     used_pct: f64,
-    warn_pct: f64,
-    checkpoint_pct: f64,
+    (warn_pct, checkpoint_pct): (f64, f64),
     note_ready: bool,
     has_destination: bool,
     no_windows: bool,

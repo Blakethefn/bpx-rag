@@ -7,6 +7,13 @@ use std::thread;
 use super::paths;
 
 pub(crate) fn start_usagewatch() {
+    let loaded = crate::usagewatch::config::load();
+    if let Err(error) = &loaded {
+        eprintln!("[bpx-rag] usagewatch: {error:#}");
+    }
+    if !enabled_at_start(loaded) {
+        return;
+    }
     let executable = match std::env::current_exe().context("locate the bpx-rag binary") {
         Ok(path) => path,
         Err(error) => {
@@ -24,6 +31,10 @@ pub(crate) fn start_usagewatch() {
     if let Err(error) = spawn(&executable, &log_path) {
         eprintln!("[bpx-rag] usagewatch: {error:#}");
     }
+}
+
+pub(super) fn enabled_at_start(loaded: Result<crate::usagewatch::config::Config>) -> bool {
+    matches!(loaded, Ok(config) if config.enabled)
 }
 
 fn resolved_log() -> Result<PathBuf> {

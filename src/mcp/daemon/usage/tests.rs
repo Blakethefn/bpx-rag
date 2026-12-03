@@ -85,3 +85,27 @@ fn wait_for(record: &Path, log: &Path) -> (String, String) {
         thread::sleep(Duration::from_millis(20));
     }
 }
+
+#[test]
+fn enabled_at_start_is_true_only_for_an_enabled_config() {
+    let config = crate::usagewatch::config::parse("enabled = true\n").expect("parse config");
+    assert!(enabled_at_start(Ok(config)));
+}
+
+#[test]
+fn enabled_at_start_is_false_for_a_disabled_config() {
+    let config = crate::usagewatch::config::parse("enabled = false\n").expect("parse config");
+    assert!(!enabled_at_start(Ok(config)));
+}
+
+#[test]
+fn enabled_at_start_is_false_when_enabled_is_absent() {
+    let config = crate::usagewatch::config::parse("").expect("parse config");
+    assert!(!enabled_at_start(Ok(config)));
+}
+
+#[test]
+fn enabled_at_start_is_false_when_config_fails_to_load() {
+    let loaded = Err(anyhow::anyhow!("failed to parse usagewatch config"));
+    assert!(!enabled_at_start(loaded));
+}

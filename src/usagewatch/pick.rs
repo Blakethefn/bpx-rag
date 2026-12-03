@@ -36,15 +36,6 @@ pub fn select<'a>(board: &'a Board, requested: Option<&str>) -> Option<&'a Servi
         board::fullest_pct(left)
             .partial_cmp(&board::fullest_pct(right))
             .unwrap_or(std::cmp::Ordering::Equal)
-            .then_with(|| rank(&right.name).cmp(&rank(&left.name)))
+            .then_with(|| board::rank(&right.name).cmp(&board::rank(&left.name)))
     })
-}
-
-fn rank(name: &str) -> usize {
-    match name {
-        "claude" => 0,
-        "codex" => 1,
-        "cursor" => 2,
-        _ => 3,
-    }
 }

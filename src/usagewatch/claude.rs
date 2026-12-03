@@ -68,12 +68,5 @@ fn usage_body(token: &str) -> Result<String, String> {
         .header("Authorization", &format!("Bearer {token}"))
         .header("anthropic-version", "2023-06-01")
         .call();
-    match response {
-        Ok(mut response) => response
-            .body_mut()
-            .read_to_string()
-            .map_err(|_| "claude usage response was not text".to_string()),
-        Err(ureq::Error::StatusCode(code)) => Err(format!("claude usage http {code}")),
-        Err(_) => Err("claude usage request failed".into()),
-    }
+    crate::usagewatch::http::text(response, "claude usage")
 }

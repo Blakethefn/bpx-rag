@@ -9,6 +9,7 @@ pub fn unavailable(name: &str) -> Service {
         error: None,
         windows: Vec::new(),
         retrieved_at: None,
+        ingested: false,
     }
 }
 
@@ -19,6 +20,7 @@ pub fn live(name: &str, windows: Vec<Window>, now: DateTime<Utc>) -> Service {
         error: None,
         windows,
         retrieved_at: Some(board::stamp(now)),
+        ingested: false,
     }
 }
 
@@ -53,6 +55,7 @@ pub fn keep(
             error: Some(error.to_string()),
             windows: Vec::new(),
             retrieved_at: None,
+            ingested: false,
         };
     };
     let stale = previous
@@ -65,5 +68,6 @@ pub fn keep(
         error: Some(error.to_string()),
         windows: previous.windows.clone(),
         retrieved_at: previous.retrieved_at.clone(),
+        ingested: false,
     }
 }

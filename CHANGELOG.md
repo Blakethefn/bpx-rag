@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- `bpx-rag usagewatch` reports Claude, Codex, and Cursor plan usage, and tells the current agent to write a handoff note before a limit. Subcommands: `refresh`, `status`, `decide`, `ingest --service <name>`, `run`, and `move`. The daemon starts `usagewatch run` beside the file watcher, using its own executable. Its state lives in `${XDG_STATE_HOME:-~/.local/state}/usagewatch`, and its log is `usagewatch.log` beside `bpx-rag.log`.
+- `bpx-rag usagewatch` reports Claude, Codex, and Cursor plan usage, and tells the current agent to write a handoff note before a limit. Subcommands: `refresh`, `status`, `decide`, `ingest --service <name>`, `run`, and `move`. The daemon starts `usagewatch run` beside the file watcher, using its own executable. Its state lives in `${XDG_STATE_HOME:-~/.local/state}/usagewatch`, and its log is `usagewatch.log` beside `bpx-rag.log`. It is off by default. Set `enabled = true` in `${XDG_CONFIG_HOME:-~/.config}/usagewatch/config.toml` to turn it on. While it is off, the daemon does not poll, `decide` reports quiet, and `move` does nothing. A repo-local `.usagewatch.toml` is ignored. Its mode comes from `USAGEWATCH_MODE`, then `default_mode` in that config file, then `checkpoint`.
 
 ### Changed
 

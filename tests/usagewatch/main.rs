@@ -8,6 +8,8 @@ use tempfile::{tempdir, TempDir};
 mod handoff;
 mod hook;
 mod refresh;
+mod board;
+mod gate;
 mod run;
 
 struct Env {

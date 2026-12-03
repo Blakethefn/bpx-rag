@@ -1,5 +1,5 @@
 use super::mode::mode_from;
-use super::{Config, Mode};
+use super::{parse, Config, Mode};
 
 #[test]
 fn default_mode_is_checkpoint() {
@@ -21,4 +21,35 @@ fn mode_precedence() {
         Mode::Auto
     );
     assert_eq!(mode_from(None, Some("read"), &config).unwrap(), Mode::Read);
+}
+
+#[test]
+fn enabled_defaults_to_false_without_a_config_file() {
+    let config = parse("").expect("empty config parses");
+    assert!(!config.enabled);
+    assert!(!Config::default().enabled);
+}
+
+#[test]
+fn enabled_true_is_parsed() {
+    let config = parse("enabled = true\n").expect("enabled config parses");
+    assert!(config.enabled);
+}
+
+#[test]
+fn enabled_false_is_parsed() {
+    let config = parse("enabled = false\n").expect("disabled config parses");
+    assert!(!config.enabled);
+}
+
+#[test]
+fn enabled_rejects_a_non_boolean_value() {
+    assert!(parse("enabled = \"yes\"\n").is_err());
+}
+
+#[test]
+fn user_config_default_mode_applies_without_a_cwd_file() {
+    let config = parse("default_mode = \"read\"\n").expect("config parses");
+    let mode = mode_from(None, None, &config).unwrap();
+    assert_eq!(mode, Mode::Read);
 }

@@ -16,6 +16,9 @@ pub struct Service {
     pub windows: Vec<Window>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retrieved_at: Option<String>,
+    /// True only for a manual `usagewatch ingest`; polled services leave it false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ingested: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -126,7 +129,7 @@ fn names() -> [&'static str; 3] {
     ["claude", "codex", "cursor"]
 }
 
-fn rank(name: &str) -> usize {
+pub(crate) fn rank(name: &str) -> usize {
     match name {
         "claude" => 0,
         "codex" => 1,

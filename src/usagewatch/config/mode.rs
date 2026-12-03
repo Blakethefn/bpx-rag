@@ -1,22 +1,12 @@
 use std::env;
-use std::fs;
-use std::path::PathBuf;
 
-use anyhow::{bail, Context, Result};
-use serde::Deserialize;
+use anyhow::{bail, Result};
 
 use super::{Config, Mode};
 
-#[derive(Debug, Deserialize)]
-struct LocalMode {
-    #[serde(default)]
-    mode: Option<String>,
-}
-
 pub fn resolve_mode(config: &Config) -> Result<Mode> {
     let env_mode = env::var("USAGEWATCH_MODE").ok();
-    let local = local_mode()?;
-    mode_from(env_mode.as_deref(), local.as_deref(), config)
+    mode_from(env_mode.as_deref(), None, config)
 }
 
 pub fn mode_from(
@@ -45,17 +35,6 @@ pub fn requested_service() -> Result<Option<String>> {
         "claude" | "codex" | "cursor" => Ok(Some(value.to_string())),
         other => bail!("unknown service {other}"),
     }
-}
-
-fn local_mode() -> Result<Option<String>> {
-    let path = PathBuf::from(".usagewatch.toml");
-    if !path.is_file() {
-        return Ok(None);
-    }
-    let text =
-        fs::read_to_string(&path).with_context(|| format!("failed to read {}", path.display()))?;
-    let file: LocalMode = toml::from_str(&text).context("failed to parse .usagewatch.toml")?;
-    Ok(file.mode)
 }
 
 fn blank(value: Option<&str>) -> Option<&str> {

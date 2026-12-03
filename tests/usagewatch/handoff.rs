@@ -10,7 +10,7 @@ const MOVE_MARKER_LINE: &str = "moved\n";
 
 fn write_fixture(env: &Env, mode: &str) {
     let config = format!(
-        "default_mode = \"{mode}\"\n\n[move]\nclaude = [\"sh\", \"-c\", \"echo moved >> '{}'\"]\n",
+        "enabled = true\ndefault_mode = \"{mode}\"\n\n[move]\nclaude = [\"sh\", \"-c\", \"echo moved >> '{}'\"]\n",
         env.marker.display()
     );
     fs::write(env.config.join("config.toml"), config).expect("write config");
@@ -66,6 +66,40 @@ fn checkpoint_mode_never_spawns_the_move_command() {
     assert!(
         !env.marker.exists(),
         "checkpoint mode spawned a move command"
+    );
+}
+
+fn lock_entry_count(env: &Env) -> usize {
+    let dir = env.state.join("move.lock");
+    fs::read_dir(&dir)
+        .map(|entries| entries.count())
+        .unwrap_or(0)
+}
+
+#[test]
+fn auto_mode_refuses_an_oversized_handoff_before_spawning() {
+    let env = env();
+    write_fixture(&env, "auto");
+    fs::write(env.state.join("handoff.md"), "x".repeat(70_000)).expect("write oversized handoff");
+
+    let output = run(&env, &["usagewatch", "move"]);
+
+    assert!(
+        !output.status.success(),
+        "oversized handoff must exit non-zero: {}",
+        text(&output)
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("too large"), "stderr: {stderr}");
+    thread::sleep(Duration::from_secs(1));
+    assert!(
+        !env.marker.exists(),
+        "oversized handoff spawned a move command"
+    );
+    assert_eq!(
+        lock_entry_count(&env),
+        0,
+        "oversized handoff created a move lock"
     );
 }
 

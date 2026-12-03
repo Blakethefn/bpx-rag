@@ -1,5 +1,4 @@
 use std::fs::{self, File, OpenOptions};
-use std::path::Path;
 use std::thread;
 use std::time::Duration;
 
@@ -24,7 +23,13 @@ pub fn run() -> Result<()> {
     if !try_lock(&file)? {
         return Ok(());
     }
-    let parent = parent_pid();
+    let parent = match parent_process() {
+        Ok(parent) => parent,
+        Err(error) => {
+            eprintln!("[usagewatch] cannot read the parent process, exiting: {error:#}");
+            return Ok(());
+        }
+    };
     while parent_alive(parent) {
         if let Err(error) = refresh::refresh() {
             eprintln!("[usagewatch] refresh failed: {error:#}");
@@ -54,21 +59,62 @@ fn refresh_delay() -> Duration {
     }
 }
 
-fn parent_pid() -> u32 {
-    let Ok(text) = fs::read_to_string("/proc/self/status") else {
-        return 1;
-    };
+#[derive(Clone, Copy)]
+struct Parent {
+    pid: u32,
+    started_at: u64,
+}
+
+fn parent_process() -> Result<Parent> {
+    let pid = parent_pid()?;
+    let started_at = start_time(pid)?;
+    Ok(Parent { pid, started_at })
+}
+
+fn parent_pid() -> Result<u32> {
+    let text = fs::read_to_string("/proc/self/status")
+        .context("failed to read /proc/self/status")?;
     text.lines()
         .find_map(|line| line.strip_prefix("PPid:"))
         .and_then(|rest| rest.trim().parse().ok())
-        .unwrap_or(1)
+        .context("failed to parse PPid from /proc/self/status")
 }
 
-fn parent_alive(pid: u32) -> bool {
-    pid > 1 && Path::new(&format!("/proc/{pid}")).exists()
+fn start_time(pid: u32) -> Result<u64> {
+    let path = format!("/proc/{pid}/stat");
+    let line = fs::read_to_string(&path).with_context(|| format!("failed to read {path}"))?;
+    let fields = fields_after_comm(&line).unwrap_or_default();
+    start_field(&fields).with_context(|| format!("failed to parse starttime in {path}"))
 }
 
-fn sleep_parent(parent: u32, total: Duration) -> bool {
+fn parent_alive(parent: Parent) -> bool {
+    parent.pid > 1
+        && fs::read_to_string(format!("/proc/{}/stat", parent.pid))
+            .is_ok_and(|line| parent_stat_alive(&line, parent.started_at))
+}
+
+/// starttime is field 22 of /proc/<pid>/stat. Field 3 (state) is index 0 after the comm.
+const STARTTIME_INDEX: usize = 19;
+
+/// The comm is wrapped in parens and may contain ')', so split at the last one.
+fn fields_after_comm(stat_line: &str) -> Option<Vec<&str>> {
+    let (_, rest) = stat_line.rsplit_once(')')?;
+    Some(rest.split_whitespace().collect())
+}
+
+fn start_field(fields: &[&str]) -> Option<u64> {
+    fields.get(STARTTIME_INDEX)?.parse().ok()
+}
+
+pub(crate) fn parent_stat_alive(stat_line: &str, started_at: u64) -> bool {
+    let Some(fields) = fields_after_comm(stat_line) else {
+        return false;
+    };
+    let exited = matches!(fields.first(), Some(&("Z" | "X")));
+    !exited && start_field(&fields) == Some(started_at)
+}
+
+fn sleep_parent(parent: Parent, total: Duration) -> bool {
     let step = Duration::from_millis(200);
     let mut left = total;
     loop {
@@ -83,3 +129,6 @@ fn sleep_parent(parent: u32, total: Duration) -> bool {
         left = left.saturating_sub(slice);
     }
 }
+
+#[cfg(test)]
+mod tests;

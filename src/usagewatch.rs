@@ -1,7 +1,7 @@
 mod board;
 mod claude;
 mod codex;
-mod config;
+pub(crate) mod config;
 mod cursor;
 mod decide;
 mod fixture;
@@ -18,7 +18,7 @@ mod rollout;
 mod run;
 mod store;
 
-use std::io::{self, Read};
+use std::io;
 
 use anyhow::Result;
 use chrono::Utc;
@@ -31,9 +31,15 @@ pub fn dispatch(action: UsagewatchAction) -> Result<()> {
         UsagewatchAction::Status => status(),
         UsagewatchAction::Decide => print_decision(),
         UsagewatchAction::Ingest { service } => ingest_stdin(&service),
+        UsagewatchAction::Run if !enabled()? => Ok(()),
         UsagewatchAction::Run => run::run(),
+        UsagewatchAction::Move if !enabled()? => Ok(()),
         UsagewatchAction::Move => handoff::move_task(),
     }
+}
+
+fn enabled() -> Result<bool> {
+    Ok(config::load()?.enabled)
 }
 
 fn status() -> Result<()> {
@@ -44,8 +50,12 @@ fn status() -> Result<()> {
 
 fn print_decision() -> Result<()> {
     let loaded = config::load()?;
-    let mode = config::resolve_mode(&loaded)?;
     let store = store::Store::open()?;
+    if !loaded.enabled {
+        println!("{}", serde_json::to_string(&decide::disabled(&store.handoff()))?);
+        return Ok(());
+    }
+    let mode = config::resolve_mode(&loaded)?;
     let board = store.load()?;
     let service = config::requested_service()?;
     let decision = decide::decide(&decide::Input {
@@ -63,8 +73,7 @@ fn print_decision() -> Result<()> {
 }
 
 fn ingest_stdin(service: &str) -> Result<()> {
-    let mut document = String::new();
-    io::stdin().read_to_string(&mut document)?;
+    let document = ingest::read_limited(io::stdin())?;
     ingest::ingest(&store::Store::open()?, service, &document)?;
     Ok(())
 }
