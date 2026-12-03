@@ -1,0 +1,22 @@
+#!/bin/sh
+# Claude UserPromptSubmit hook. Prints usagewatch's decision when it is not quiet.
+repo="$(cd "$(dirname "$0")/../.." && pwd)"
+# Same binary the daemon runs: the wrapper's machine settings name it.
+[ -f "$repo/scripts/bpx-rag-cuda.env" ] && . "$repo/scripts/bpx-rag-cuda.env"
+bin="${BPX_RAG_BINARY:-$repo/target/release/bpx-rag}"
+[ -x "$bin" ] || exit 0
+export USAGEWATCH_SERVICE=claude
+out=$("$bin" usagewatch decide 2>/dev/null) || exit 0
+python3 -I -c '
+import json, sys
+try:
+    decision = json.loads(sys.argv[1])
+except json.JSONDecodeError:
+    raise SystemExit(0)
+if not isinstance(decision, dict) or decision.get("action") == "quiet":
+    raise SystemExit(0)
+message = decision.get("message") or ""
+if not message:
+    raise SystemExit(0)
+json.dump({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": message}}, sys.stdout)
+' "$out"

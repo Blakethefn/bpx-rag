@@ -4,11 +4,57 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.5.0] - 2026-12-03
+
+### Added
+
+- `bpx-rag usagewatch` reports Claude and Codex plan usage, and tells the current agent to write a handoff note before a limit. Subcommands: `refresh`, `status`, `decide`, `ingest --service <name>`, `run`, and `move`. The daemon starts `usagewatch run` beside the file watcher, using its own executable. Its state lives in `${XDG_STATE_HOME:-~/.local/state}/usagewatch`, and its log is `usagewatch.log` beside `bpx-rag.log`. It is off by default. Set `enabled = true` in `${XDG_CONFIG_HOME:-~/.config}/usagewatch/config.toml` to turn it on. While it is off, the daemon does not poll, `decide` reports quiet, and `move` does nothing. A repo-local `.usagewatch.toml` is ignored. Its mode comes from `USAGEWATCH_MODE`, then `default_mode` in that config file, then `checkpoint`.
+
+- `bpx-rag serve` clients share one detached daemon. A client attaches to the runtime socket or starts a single daemon in its own session. Later clients reuse that process, and closing a client leaves the model and index cache loaded.
+- Loaded vector indexes stay cached across source switches. A small exact search no longer drops a still-valid large index. Indexes stay loaded until resident HNSW memory would pass 900 MiB, then the least recently used one is evicted.
+
+### Removed
+
+- Cursor usage is no longer supported. The usagewatch board holds only Claude and Codex, `ingest --service cursor` is rejected, and the `[move] cursor` config key and its default `agent -p` command are gone. A legacy `cursor` key in a config file is ignored, and a cursor entry in an existing board is dropped on load.
+
+### Fixed
+
+- Identifier search keeps the FTS match as the outer loop. SQLite 3.51 probed the identifier table once per chunk.
+- Source HNSW sidecars stay current across same-count edits. Change rows that predate this fix get their `source_id` filled on the next database open, without moving the global generation.
+
+### Documentation
+
+- README covers the CUDA CPU fallback, `BPX_NO_GPU=1`, the 30 s and 3-attempt CPU retry, and the watch lease and status file location.
+- Public `benchmarks/` folder with the source-stats backfill results, the 1k and 1M synthetic dataset runs, and the scripts that render them.
+
+## [0.4.1] - 2026-11-18
+
+### Added
+
+- Scoped retrieval with hierarchical lookup, backed by source-scoped ANN sidecars, so a search can be limited to one source or path before vector scoring.
+- Findings for Rust sources: unused symbols and unreachable files, derived from indexed evidence and read with `bpx_findings`. Names resolve inside the module that can see them. Sealed files keep their findings while other files are incomplete. A file is reported unreachable only when its package root does not reach it.
 
 ### Changed
 
 - CLI names. `init` writes a default config when none exists and does not change a file that is already there. `--init` still does that, and a command written after the flag is not run. The source flag on `add`, `sync`, `embed`, and `scrub` is `--source`; `--label` still works. `watch enable` and `watch disable` record the per-source setting and do not start or stop the watcher (`watch on` and `watch off` still work). `eval pool create` generates a relevance-judgment pool and `eval pool import` imports grades. `eval pool --output <file> --key-output <file>` and `eval import-pool` still work. `remove` deletes one source's indexed rows and does not delete files on disk. `scrub` deletes matching index rows and does not delete files on disk.
+- The watcher lock and status file sit beside `knowledge.db`. Each process no longer picks its own runtime directory, which could let two watchers run against one database.
+- Source statistics are maintained by triggers. Backfill seeds them from coverage sums instead of probing once per chunk.
+
+### Performance
+
+- Scoped vector candidate reads score the file first and use global ANN allowlists for path and language filters.
+- Scoped BM25 and language coverage queries are optimized.
+
+### Fixed
+
+- CUDA failures fall back to CPU ONNX. A failed CPU embedder initialization retries after a 30 s cooldown, up to 3 attempts, instead of disabling semantic search until restart.
+- Status checks do less IO, and the watcher stops retrying runtime writes when sandbox permissions block them.
+- Embedding coverage migration is hardened.
+- HNSW replay capacity is reserved before replay.
+- Scoped search keeps its isolation, and vector startup loads only the selected source.
+- Code titles are truncated on a UTF-8 character boundary. Multibyte characters previously could panic.
+- Linux filenames containing backslashes are kept as written, and directory prefixes match without rewriting them.
+- The writer lock is taken beside the store it writes.
 
 ## [0.4.0] - 2026-11-06
 

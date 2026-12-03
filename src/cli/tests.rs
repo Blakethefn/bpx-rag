@@ -131,3 +131,55 @@ fn watch_enable_and_disable_keep_on_and_off() {
         "{listed}"
     );
 }
+
+#[test]
+fn usagewatch_run_parses_to_the_run_action() {
+    assert!(matches!(
+        parse(&["usagewatch", "run"]).command,
+        Some(Commands::Usagewatch {
+            action: UsagewatchAction::Run
+        })
+    ));
+}
+
+#[test]
+fn usagewatch_ingest_takes_a_service_name() {
+    assert!(matches!(
+        parse(&["usagewatch", "ingest", "--service", "claude"]).command,
+        Some(Commands::Usagewatch { action: UsagewatchAction::Ingest { service } }) if service == "claude"
+    ));
+}
+
+#[test]
+fn usagewatch_ingest_without_a_service_is_rejected() {
+    let missing = parse_error(&["usagewatch", "ingest"]);
+    assert!(missing.contains("--service"), "{missing}");
+}
+
+#[test]
+fn usagewatch_refresh_status_decide_and_move_parse() {
+    assert!(matches!(
+        parse(&["usagewatch", "refresh"]).command,
+        Some(Commands::Usagewatch {
+            action: UsagewatchAction::Refresh
+        })
+    ));
+    assert!(matches!(
+        parse(&["usagewatch", "status"]).command,
+        Some(Commands::Usagewatch {
+            action: UsagewatchAction::Status
+        })
+    ));
+    assert!(matches!(
+        parse(&["usagewatch", "decide"]).command,
+        Some(Commands::Usagewatch {
+            action: UsagewatchAction::Decide
+        })
+    ));
+    assert!(matches!(
+        parse(&["usagewatch", "move"]).command,
+        Some(Commands::Usagewatch {
+            action: UsagewatchAction::Move
+        })
+    ));
+}

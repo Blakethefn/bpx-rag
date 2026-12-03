@@ -8,6 +8,7 @@ use crate::app::RagApp;
 pub fn run(project_dir: &Path) -> Result<()> {
     if super::daemon::in_process() {
         start_watcher();
+        super::daemon::start_usagewatch();
         super::daemon::listen(project_dir)
     } else {
         super::daemon::proxy(project_dir)

@@ -149,7 +149,7 @@ dependencies = [
 
 [[package]]
 name = "bpx-rag"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -198,6 +198,7 @@ dependencies = [
  "tree-sitter-solidity",
  "tree-sitter-swift",
  "tree-sitter-typescript",
+ "ureq",
  "usearch",
 ]
 

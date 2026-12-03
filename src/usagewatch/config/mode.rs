@@ -1,0 +1,42 @@
+use std::env;
+
+use anyhow::{bail, Result};
+
+use super::{Config, Mode};
+
+pub fn resolve_mode(config: &Config) -> Result<Mode> {
+    let env_mode = env::var("USAGEWATCH_MODE").ok();
+    mode_from(env_mode.as_deref(), None, config)
+}
+
+pub fn mode_from(
+    env_mode: Option<&str>,
+    local_mode: Option<&str>,
+    config: &Config,
+) -> Result<Mode> {
+    if let Some(mode) = blank(env_mode) {
+        return Mode::parse(mode);
+    }
+    if let Some(mode) = blank(local_mode) {
+        return Mode::parse(mode);
+    }
+    Ok(config.default_mode)
+}
+
+pub fn requested_service() -> Result<Option<String>> {
+    let Some(value) = env::var("USAGEWATCH_SERVICE").ok() else {
+        return Ok(None);
+    };
+    let value = value.trim();
+    if value.is_empty() {
+        return Ok(None);
+    }
+    match value {
+        "claude" | "codex" => Ok(Some(value.to_string())),
+        other => bail!("unknown service {other}"),
+    }
+}
+
+fn blank(value: Option<&str>) -> Option<&str> {
+    value.map(str::trim).filter(|text| !text.is_empty())
+}

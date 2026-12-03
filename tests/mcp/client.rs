@@ -5,12 +5,15 @@ use std::process::{Command, Stdio};
 
 pub(crate) fn call(data: &Path, requests: &[Value]) -> Vec<Value> {
     let executable = std::env::var("CARGO_BIN_EXE_bpx-rag").unwrap();
-    let mut child = Command::new(executable)
+    let mut command = Command::new(executable);
+    command
         .arg("serve")
         .env("XDG_CONFIG_HOME", data.join("config"))
         .env("XDG_DATA_HOME", data.join("data"))
         .env("XDG_CACHE_HOME", data.join("cache"))
-        .env_remove("HF_HOME")
+        .env_remove("HF_HOME");
+    let _daemon = crate::harness::isolate_serve(&mut command, data);
+    let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

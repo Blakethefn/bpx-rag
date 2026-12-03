@@ -13,6 +13,7 @@ mod relations;
 mod search;
 #[cfg(test)]
 mod support;
+mod usagewatch;
 mod watch;
 
 use anyhow::{anyhow, Result};
@@ -89,6 +90,7 @@ fn main() -> Result<()> {
         | Commands::Scrub { .. } => commands::run_sources(command),
         Commands::Models { action } => commands::run_models(action),
         Commands::Eval { action } => commands::run_evaluation(action),
+        Commands::Usagewatch { action } => usagewatch::dispatch(action),
     }
 }
 

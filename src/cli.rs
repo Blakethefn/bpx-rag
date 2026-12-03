@@ -10,6 +10,7 @@ mod help;
 mod models;
 mod read;
 mod search;
+mod usagewatch;
 mod watch;
 
 pub use add::AddArgs;
@@ -17,6 +18,7 @@ pub use eval::{EvalAction, PoolAction, PoolCreateArgs, PoolImportArgs};
 pub use models::ModelsAction;
 pub use read::ReadArgs;
 pub use search::SearchArgs;
+pub use usagewatch::UsagewatchAction;
 pub use watch::WatchAction;
 
 #[derive(Debug, Parser)]
@@ -118,6 +120,11 @@ pub enum Commands {
     Eval {
         #[command(subcommand)]
         action: EvalAction,
+    },
+    #[command(about = "Track Claude and Codex plan usage and report when to hand off")]
+    Usagewatch {
+        #[command(subcommand)]
+        action: UsagewatchAction,
     },
 }
 
