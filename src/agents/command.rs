@@ -33,7 +33,6 @@ pub(super) fn configured_command(
             ]);
         }
         "codex" => {
-            argv.extend(["-c".into(), "mcp_servers.bpx-rag.enabled=false".into()]);
             argv.extend([
                 "--sandbox".into(),
                 if mode == "edit" {
@@ -49,3 +48,6 @@ pub(super) fn configured_command(
     }
     Ok(argv)
 }
+
+#[cfg(test)]
+mod tests;

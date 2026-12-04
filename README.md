@@ -209,7 +209,7 @@ Each submission requires a fresh usagewatch board and a service below its warnin
 
 In MCP, call `bpx_agents` with `action: "submit"`, a `task`, and an absolute `workspace`; optional `service` is `auto`, `claude`, or `codex`, and `mode` is `read` (default) or `edit`. Use `status`, `result`, or `cancel` with the returned `id`. The same operations are available through `bpx-rag agents --help`. Job data is stored in `${XDG_STATE_HOME:-~/.local/state}/agents/jobs`; captured worker output is limited to 100,000 bytes.
 
-Edit mode allows a worker to change workspace files, with only one edit job per workspace at a time. Review its changes before accepting them. Claude's default edit worker has file-edit tools but no shell; Codex uses its workspace-write sandbox. Sandbox startup failures are reported as job failures. Worker commands may be overridden using `[commands]` in the agents config; custom commands are trusted and must enforce their own permissions.
+Edit mode allows a worker to change workspace files, with only one edit job per workspace at a time. Review its changes before accepting them. Claude's default edit worker has file-edit tools but no shell; Codex uses its workspace-write sandbox. Sandbox startup failures are reported as job failures. Codex workers ignore the user configuration, but project or managed MCP configurations may still load; an empty MCP override does not remove entries from other configuration layers. Worker commands may be overridden using `[commands]` in the agents config; custom commands are trusted and must enforce their own permissions.
 
 ## Platform support and watch limitations
 
