@@ -1,4 +1,20 @@
-use std::{process::Command, thread, time::Duration};
+use std::{io, os::unix::process::CommandExt, process::Command, thread, time::Duration};
+
+pub(super) fn detach(command: &mut Command) {
+    // SAFETY: the pre-exec function calls only setsid and reads the OS error.
+    unsafe { command.pre_exec(start_session) };
+}
+
+fn start_session() -> io::Result<()> {
+    extern "C" {
+        fn setsid() -> i32;
+    }
+    if unsafe { setsid() } == -1 {
+        Err(io::Error::last_os_error())
+    } else {
+        Ok(())
+    }
+}
 
 pub(super) fn stop_group(pid: u32, expected: Option<u64>) -> bool {
     if pid == 0 || expected.is_none() || !group_alive(pid) {

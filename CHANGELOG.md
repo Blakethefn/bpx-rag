@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Usagewatch evaluates Codex quota freshness using the underlying event timestamp and excludes invalid, stale, future, and pre-reset readings from delegation routing.
 - Codex workers no longer create an invalid partial MCP server configuration at startup.
+- Standalone CLI workers start in a separate session so they survive termination of the submitter's process group.
 
 ### Documentation
 

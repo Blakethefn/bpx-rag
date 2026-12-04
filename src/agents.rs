@@ -124,13 +124,14 @@ pub fn submit(task: &str, service: Option<&str>, workspace: &Path, mode: Mode) -
     };
     store.save(&record)?;
     let executable = std::env::current_exe().context("locate bpx-rag executable")?;
-    match Command::new(executable)
+    let mut worker = Command::new(executable);
+    worker
         .args(["agents", "worker", &id])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-    {
+        .stderr(Stdio::null());
+    process::detach(&mut worker);
+    match worker.spawn() {
         Ok(mut worker) => {
             record.worker_pid = Some(worker.id());
             record.worker_started = process::process_start(worker.id());

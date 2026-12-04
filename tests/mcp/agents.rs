@@ -4,6 +4,7 @@ use tempfile::tempdir;
 use super::client::{call, tool_text};
 
 mod lifecycle;
+mod cli;
 
 #[test]
 fn agents_is_listed_but_submission_is_disabled_by_default() {
