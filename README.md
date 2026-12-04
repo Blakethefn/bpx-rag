@@ -209,6 +209,22 @@ Each submission requires a fresh usagewatch board and a service below its warnin
 
 In MCP, call `bpx_agents` with `action: "submit"`, a `task`, and an absolute `workspace`; optional `service` is `auto`, `claude`, or `codex`, and `mode` is `read` (default) or `edit`. Use `status`, `result`, or `cancel` with the returned `id`. The same operations are available through `bpx-rag agents --help`. Job data is stored in `${XDG_STATE_HOME:-~/.local/state}/agents/jobs`; captured worker output is limited to 100,000 bytes.
 
+A supervisor should submit one bounded task, retain the returned job ID, poll `result` until it is terminal, and review the result before acting on it. For example, the MCP calls are:
+
+```json
+{"action":"submit","task":"Read README.md and report its first heading.","workspace":"/absolute/path/to/project","service":"auto","mode":"read"}
+{"action":"result","id":"<job-id-from-submit>"}
+```
+
+The equivalent CLI flow uses the current directory as the workspace:
+
+```bash
+bpx-rag agents submit --task "Read README.md and report its first heading." --service auto --mode read
+bpx-rag agents result JOB_ID
+```
+
+If the first result is still `running` or `cancelling`, query it again later. `status` lists recent jobs, and `cancel` requests cancellation. The CLI worker runs as a child process; command runners that terminate descendant processes when the command exits can interrupt it. Use the MCP tool in those environments. Both Claude Code and Codex supervisors must have the bpx-rag MCP server configured. Codex MCP subprocesses may need `BPX_RUNTIME_DIR` set to the user's runtime directory in the server's `env` table when `XDG_RUNTIME_DIR` is not inherited. In non-interactive Codex sessions, tool approval must be configured for that invocation; otherwise Codex rejects approval requests and does not submit the job.
+
 Edit mode allows a worker to change workspace files, with only one edit job per workspace at a time. Review its changes before accepting them. Claude's default edit worker has file-edit tools but no shell; Codex uses its workspace-write sandbox. Sandbox startup failures are reported as job failures. Codex workers ignore the user configuration, but project or managed MCP configurations may still load; an empty MCP override does not remove entries from other configuration layers. Worker commands may be overridden using `[commands]` in the agents config; custom commands are trusted and must enforce their own permissions.
 
 ## Platform support and watch limitations
