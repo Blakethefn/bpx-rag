@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.5.1] - 2026-12-04
+
+### Added
+
+- Opt-in Claude and Codex worker delegation through `bpx_agents` and `bpx-rag agents`, with usage-aware routing, configurable concurrency limits, read and edit modes, persistent results, cancellation, and timeouts.
+
+### Fixed
+
+- Usagewatch evaluates Codex quota freshness using the underlying event timestamp and excludes invalid, stale, future, and pre-reset readings from delegation routing.
+- Codex workers no longer create an invalid partial MCP server configuration at startup.
+
+### Documentation
+
+- Documented supervisor setup, job submission and result retrieval, opt-in settings, permissions, and worker limitations.
+
 ## [0.5.0] - 2026-12-03
 
 ### Added
