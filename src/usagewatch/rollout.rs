@@ -4,10 +4,17 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use anyhow::{bail, Context, Result};
+use chrono::{DateTime, Utc};
 use serde_json::Value;
 
 use crate::usagewatch::board::Window;
 use crate::usagewatch::parse;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Snapshot {
+    pub windows: Vec<Window>,
+    pub sampled_at: Option<DateTime<Utc>>,
+}
 
 pub fn newest(root: &Path) -> Option<PathBuf> {
     let mut best: Option<(SystemTime, PathBuf)> = None;
@@ -48,7 +55,7 @@ pub fn newest(root: &Path) -> Option<PathBuf> {
     best.map(|(_, path)| path)
 }
 
-pub fn last_windows(path: &Path) -> Result<Option<Vec<Window>>> {
+pub fn last_snapshot(path: &Path) -> Result<Option<Snapshot>> {
     let mut file =
         File::open(path).with_context(|| format!("failed to open {}", path.display()))?;
     let mut pos = file.metadata()?.len();
@@ -75,8 +82,8 @@ pub fn last_windows(path: &Path) -> Result<Option<Vec<Window>>> {
             chunk.iter().position(|byte| *byte == b'\n').unwrap_or(0)
         };
         pending = chunk[..split].to_vec();
-        if let Some(windows) = windows_in_bytes(&chunk[split..]) {
-            return Ok(Some(windows));
+        if let Some(snapshot) = snapshot_in_bytes(&chunk[split..]) {
+            return Ok(Some(snapshot));
         }
         if start == 0 {
             return Ok(None);
@@ -85,18 +92,30 @@ pub fn last_windows(path: &Path) -> Result<Option<Vec<Window>>> {
     }
 }
 
-fn windows_in_bytes(bytes: &[u8]) -> Option<Vec<Window>> {
+fn snapshot_in_bytes(bytes: &[u8]) -> Option<Snapshot> {
     bytes
         .split(|byte| *byte == b'\n')
         .rev()
         .filter(|line| !line.is_empty())
-        .find_map(limits_in_line)
+        .find_map(snapshot_in_line)
 }
 
-fn limits_in_line(line: &[u8]) -> Option<Vec<Window>> {
+fn snapshot_in_line(line: &[u8]) -> Option<Snapshot> {
     let value: Value = serde_json::from_slice(line).ok()?;
     let limits = find_limits(&value)?;
-    parse::snapshot(limits)
+    Some(Snapshot {
+        windows: parse::snapshot(limits)?,
+        sampled_at: timestamp(&value),
+    })
+}
+
+fn timestamp(value: &Value) -> Option<DateTime<Utc>> {
+    let candidate = value.get("timestamp").or_else(|| {
+        value
+            .get("payload")
+            .and_then(|payload| payload.get("timestamp"))
+    })?;
+    DateTime::from_timestamp(parse::as_unix(candidate)?, 0)
 }
 
 fn find_limits(value: &Value) -> Option<&Value> {

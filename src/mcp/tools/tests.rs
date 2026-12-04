@@ -37,6 +37,7 @@ fn exposes_rag_and_direct_relationship_tools() {
             "bpx_findings",
             "bpx_watch",
             "bpx_relate",
+            "bpx_agents",
         ]
     );
     for name in names(&definitions) {
@@ -59,6 +60,22 @@ fn schema_enums_come_from_the_action_and_profile_tables() {
     assert_eq!(
         tool(&definitions, "bpx_watch")["inputSchema"]["properties"]["action"]["enum"],
         json!(["on", "off", "status"])
+    );
+    assert_eq!(
+        tool(&definitions, "bpx_agents")["inputSchema"]["properties"]["action"]["enum"],
+        json!(["submit", "status", "result", "cancel"])
+    );
+    assert_eq!(
+        tool(&definitions, "bpx_agents")["inputSchema"]["required"],
+        json!(["action"])
+    );
+    assert_eq!(
+        tool(&definitions, "bpx_agents")["inputSchema"]["properties"]["service"]["enum"],
+        json!(["auto", "claude", "codex"])
+    );
+    assert_eq!(
+        tool(&definitions, "bpx_agents")["inputSchema"]["properties"]["mode"]["enum"],
+        json!(["read", "edit"])
     );
     assert_eq!(
         tool(&definitions, "bpx_add")["inputSchema"]["required"],

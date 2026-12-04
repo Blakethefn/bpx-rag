@@ -5,6 +5,7 @@ const DEFAULT_POOL_DEPTH: usize = 20;
 const DEFAULT_POOL_SEED: u64 = 20261021;
 
 mod add;
+mod agents;
 mod eval;
 mod help;
 mod models;
@@ -14,6 +15,7 @@ mod usagewatch;
 mod watch;
 
 pub use add::AddArgs;
+pub use agents::{AgentsAction, Mode as AgentsMode};
 pub use eval::{EvalAction, PoolAction, PoolCreateArgs, PoolImportArgs};
 pub use models::ModelsAction;
 pub use read::ReadArgs;
@@ -125,6 +127,11 @@ pub enum Commands {
     Usagewatch {
         #[command(subcommand)]
         action: UsagewatchAction,
+    },
+    #[command(about = "Delegate bounded tasks to Claude or Codex workers")]
+    Agents {
+        #[command(subcommand)]
+        action: AgentsAction,
     },
 }
 

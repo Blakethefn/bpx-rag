@@ -1,3 +1,4 @@
+mod agents;
 mod app;
 mod chunk;
 mod cli;
@@ -91,6 +92,7 @@ fn main() -> Result<()> {
         Commands::Models { action } => commands::run_models(action),
         Commands::Eval { action } => commands::run_evaluation(action),
         Commands::Usagewatch { action } => usagewatch::dispatch(action),
+        Commands::Agents { action } => agents::dispatch(action, &project_dir),
     }
 }
 

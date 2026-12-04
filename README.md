@@ -192,6 +192,25 @@ codex = ["codex", "exec"]
 - When it is on, the daemon starts `usagewatch run` beside the file watcher. State lives in `${XDG_STATE_HOME:-~/.local/state}/usagewatch`, and the log is `usagewatch.log` beside `bpx-rag.log`.
 - To get the prompt-time note in Claude Code, add `scripts/usagewatch/claude` as a `UserPromptSubmit` command hook. It prints the decision only when it is not quiet.
 
+## Agent delegation
+
+Agent delegation is off by default. It lets a Claude or Codex supervisor use `bpx_agents` to start a worker in either service, then inspect its status, retrieve its result, or cancel it. The supervisor must call the tool and review the result; native subagents are not automatically routed through bpx-rag.
+
+Enable usagewatch as described above, then create `${XDG_CONFIG_HOME:-~/.config}/agents/config.toml`:
+
+```toml
+enabled = true
+max_parallel = 4
+per_service_max = 1
+timeout_secs = 1800
+```
+
+Each submission requires a fresh usagewatch board and a service below its warning threshold, including when a service is explicitly requested. `auto` picks among eligible services and bounds simultaneous jobs. These are quota snapshots, not reservations; jobs and other sessions can consume usage between refreshes. Run `bpx-rag usagewatch refresh` if the board is stale.
+
+In MCP, call `bpx_agents` with `action: "submit"`, a `task`, and an absolute `workspace`; optional `service` is `auto`, `claude`, or `codex`, and `mode` is `read` (default) or `edit`. Use `status`, `result`, or `cancel` with the returned `id`. The same operations are available through `bpx-rag agents --help`. Job data is stored in `${XDG_STATE_HOME:-~/.local/state}/agents/jobs`; captured worker output is limited to 100,000 bytes.
+
+Edit mode allows a worker to change workspace files, with only one edit job per workspace at a time. Review its changes before accepting them. Claude's default edit worker has file-edit tools but no shell; Codex uses its workspace-write sandbox. Sandbox startup failures are reported as job failures. Worker commands may be overridden using `[commands]` in the agents config; custom commands are trusted and must enforce their own permissions.
+
 ## Platform support and watch limitations
 
 `bpx-rag` is developed and tested on Linux. Watch mode uses Linux inotify events through the `notify` crate, and it has only been validated on local filesystems. It has these limits:

@@ -5,6 +5,7 @@ use std::path::Path;
 use super::handlers;
 use crate::app::RagApp;
 
+mod agents;
 mod index;
 mod operate;
 
@@ -36,6 +37,7 @@ struct Tool {
 enum Invoke {
     App(fn(&Value, &mut RagApp) -> Result<String>),
     Relate,
+    Agents,
 }
 
 impl Tool {
@@ -60,6 +62,7 @@ impl Tool {
         match self.invoke {
             Invoke::App(handler) => with_app(app_slot, |app| handler(args, app)),
             Invoke::Relate => handlers::handle_file_relationships(args, project_dir),
+            Invoke::Agents => agents::call(args),
         }
     }
 }
@@ -92,6 +95,7 @@ fn catalog() -> Vec<Tool> {
         operate::findings(),
         operate::watch(),
         operate::relate(),
+        agents::definition(),
     ]
 }
 

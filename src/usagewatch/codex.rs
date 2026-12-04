@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use anyhow::Result;
 use chrono::{DateTime, Utc};
 
-use crate::usagewatch::board::{self, Service};
+use crate::usagewatch::board::{self, Service, Status};
 use crate::usagewatch::paths;
 use crate::usagewatch::rollout;
 
@@ -32,8 +32,32 @@ fn remote(
             "codex session not found",
         ));
     };
-    match rollout::last_windows(&path).map_err(|error| error.to_string())? {
-        Some(windows) => Ok(board::live("codex", windows, now)),
+    match rollout::last_snapshot(&path).map_err(|error| error.to_string())? {
+        Some(snapshot) => {
+            let mut service = board::live("codex", snapshot.windows, now);
+            let stale_window = i64::try_from(stale_secs).unwrap_or(i64::MAX);
+            match snapshot.sampled_at {
+                Some(sampled_at)
+                    if sampled_at <= now
+                        && now.signed_duration_since(sampled_at).num_seconds() <= stale_window =>
+                {
+                    service.retrieved_at = Some(board::stamp(sampled_at));
+                    Ok(service)
+                }
+                Some(sampled_at) => {
+                    service.status = Status::Stale;
+                    service.retrieved_at = Some(board::stamp(sampled_at));
+                    service.error = Some("Codex usage snapshot is stale or future-dated".into());
+                    Ok(service)
+                }
+                None => {
+                    service.status = Status::Stale;
+                    service.retrieved_at = None;
+                    service.error = Some("Codex usage snapshot has no timestamp".into());
+                    Ok(service)
+                }
+            }
+        }
         None => Ok(board::remembered(
             previous,
             "codex",

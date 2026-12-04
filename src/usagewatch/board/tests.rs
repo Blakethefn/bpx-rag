@@ -55,3 +55,9 @@ fn normalize_drops_services_that_are_no_longer_supported() {
     assert!(find(&normalized, "claude").is_some());
     assert!(find(&normalized, "codex").is_some());
 }
+
+#[test]
+fn future_timestamps_are_stale() {
+    let now = Utc::now();
+    assert!(is_stale(&stamp(now + Duration::seconds(1)), now, 900));
+}

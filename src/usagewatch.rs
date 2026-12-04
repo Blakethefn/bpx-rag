@@ -41,6 +41,26 @@ fn enabled() -> Result<bool> {
     Ok(config::load()?.enabled)
 }
 
+pub(crate) fn eligible_services(excluded: Option<&str>) -> Result<Vec<String>> {
+    let config = config::load()?;
+    anyhow::ensure!(
+        config.enabled,
+        "usagewatch is disabled; cannot route by usage"
+    );
+    let board = store::Store::open()?.load()?;
+    let now = Utc::now();
+    anyhow::ensure!(
+        !board::is_stale(&board.retrieved_at, now, config.stale_secs),
+        "usage board is stale; refresh usagewatch before routing"
+    );
+    Ok(
+        pick::eligible(&board, now, config.stale_secs, config.warn_pct, excluded)
+            .into_iter()
+            .map(|service| service.name.clone())
+            .collect(),
+    )
+}
+
 fn status() -> Result<()> {
     let store = store::Store::open()?;
     println!("{}", serde_json::to_string(&store.load()?)?);
@@ -51,7 +71,10 @@ fn print_decision() -> Result<()> {
     let loaded = config::load()?;
     let store = store::Store::open()?;
     if !loaded.enabled {
-        println!("{}", serde_json::to_string(&decide::disabled(&store.handoff()))?);
+        println!(
+            "{}",
+            serde_json::to_string(&decide::disabled(&store.handoff()))?
+        );
         return Ok(());
     }
     let mode = config::resolve_mode(&loaded)?;

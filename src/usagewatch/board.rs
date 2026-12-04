@@ -1,4 +1,4 @@
-use chrono::{DateTime, Duration, SecondsFormat, Utc};
+use chrono::{DateTime, SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -54,7 +54,9 @@ pub fn empty(now: DateTime<Utc>) -> Board {
 pub use crate::usagewatch::reading::{keep, live, remembered, unavailable};
 
 pub fn normalize(mut board: Board) -> Board {
-    board.services.retain(|service| names().contains(&service.name.as_str()));
+    board
+        .services
+        .retain(|service| names().contains(&service.name.as_str()));
     for name in names() {
         if !board.services.iter().any(|service| service.name == name) {
             board.services.push(unavailable(name));
@@ -98,7 +100,8 @@ pub fn is_stale(stamp: &str, now: DateTime<Utc>, stale_secs: u64) -> bool {
     let Ok(then) = DateTime::parse_from_rfc3339(stamp) else {
         return true;
     };
-    now.signed_duration_since(then) > Duration::seconds(stale_secs as i64)
+    let stale_secs = i64::try_from(stale_secs).unwrap_or(i64::MAX);
+    then > now || now.signed_duration_since(then).num_seconds() > stale_secs
 }
 
 pub fn effective_status(service: &Service, now: DateTime<Utc>, stale_secs: u64) -> Status {
