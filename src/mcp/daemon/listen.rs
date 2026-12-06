@@ -4,7 +4,7 @@ use std::io::ErrorKind;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{atomic::AtomicBool, Arc, Mutex};
 use std::thread;
 
 use super::{paths, session};
@@ -19,6 +19,7 @@ pub(crate) fn serve_at(runtime: &Path, project_dir: &Path) -> Result<()> {
     let socket = paths::socket(runtime);
     let listener = bind_listener(&socket)?;
     let app = Arc::new(Mutex::new(None));
+    let search_busy = Arc::new(AtomicBool::new(false));
     let _cleanup = SocketFile(socket);
     for incoming in listener.incoming() {
         let stream = match incoming {
@@ -29,9 +30,10 @@ pub(crate) fn serve_at(runtime: &Path, project_dir: &Path) -> Result<()> {
             }
         };
         let app = Arc::clone(&app);
+        let search_busy = Arc::clone(&search_busy);
         let project = project_dir.to_path_buf();
         thread::spawn(move || {
-            if let Err(error) = session::serve(stream, &project, &app) {
+            if let Err(error) = session::serve(stream, &project, &app, &search_busy) {
                 eprintln!("[bpx-rag] client: {error:#}");
             }
         });

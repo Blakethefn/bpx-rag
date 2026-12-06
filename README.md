@@ -149,6 +149,8 @@ RAG tools include `bpx_search`, `bpx_add` (with `include` and `exclude` arrays),
 
 Several `serve` clients share one detached daemon. The first client starts it, and later clients attach over `bpx-rag.sock` in the runtime directory (`BPX_RUNTIME_DIR`, otherwise the XDG runtime directory). The daemon keeps the model and index caches loaded after a client closes.
 
+Search requests time out after 120 seconds. A timed-out search may continue in the background until its I/O returns; while it runs, later searches report busy. Other app-backed requests wait up to five seconds for the shared app and then report busy. Protocol requests and tools that do not use the app remain independent. A timeout does not cancel disk I/O or restart the daemon.
+
 ## Direct file relationships
 
 ```bash
