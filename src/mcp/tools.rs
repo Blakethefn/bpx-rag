@@ -81,10 +81,6 @@ fn tool_by_name(name: &str) -> Option<Tool> {
     catalog().into_iter().find(|tool| tool.name == name)
 }
 
-pub(super) fn tool_uses_app(name: &str) -> bool {
-    tool_by_name(name).is_some_and(|tool| matches!(tool.invoke, Invoke::App(_)))
-}
-
 fn catalog() -> Vec<Tool> {
     vec![
         index::search(),

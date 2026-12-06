@@ -26,7 +26,13 @@ impl RagApp {
         }
         let patterns = knowledge::scope::patterns_from(include, exclude);
         knowledge::scope::validate(&canonical_path, &patterns)?;
-        if self.knowledge.get_source(label)?.is_some() {
+        if let Some(source) = self.knowledge.get_source(label)? {
+            if can_resume_add(&source, &canonical_path, &patterns, enrichments) {
+                self.ensure_embedder();
+                return self
+                    .sync_one(&source)
+                    .map(|result| format_sync_result(&result));
+            }
             return Err(anyhow!("a knowledge source named '{label}' already exists"));
         }
         self.ensure_embedder();
@@ -61,6 +67,7 @@ impl RagApp {
         &mut self,
         label: Option<&str>,
     ) -> Result<Vec<knowledge::sync::SyncResult>> {
+        let _writer = self.writer_lock()?;
         let sources = match label {
             Some(label) => vec![self
                 .knowledge
@@ -71,7 +78,6 @@ impl RagApp {
         if sources.is_empty() {
             return Ok(Vec::new());
         }
-        let _writer = self.writer_lock()?;
         self.ensure_embedder();
         sources.iter().map(|source| self.sync_one(source)).collect()
     }
@@ -112,6 +118,20 @@ impl RagApp {
     }
 }
 
+fn can_resume_add(
+    source: &KnowledgeSourceInfo,
+    path: &Path,
+    patterns: &[String],
+    enrichments: &[String],
+) -> bool {
+    source.path == path.to_string_lossy()
+        && source.patterns == patterns
+        && source.enrichments == enrichments
+        && source.last_sync.is_none()
+        && source.file_count == 0
+        && source.chunk_count == 0
+}
+
 pub(in crate::app) fn validate_label(label: &str) -> Result<()> {
     if label.trim().is_empty() || label.len() > 256 {
         return Err(anyhow!("source label must be between 1 and 256 bytes"));
@@ -144,3 +164,6 @@ pub fn format_sync_result(result: &knowledge::sync::SyncResult) -> String {
         )
     })
 }
+
+#[cfg(test)]
+mod tests;

@@ -149,7 +149,9 @@ RAG tools include `bpx_search`, `bpx_add` (with `include` and `exclude` arrays),
 
 Several `serve` clients share one detached daemon. The first client starts it, and later clients attach over `bpx-rag.sock` in the runtime directory (`BPX_RUNTIME_DIR`, otherwise the XDG runtime directory). The daemon keeps the model and index caches loaded after a client closes.
 
-Search requests time out after 120 seconds. A timed-out search may continue in the background until its I/O returns; while it runs, later searches report busy. Other app-backed requests wait up to five seconds for the shared app and then report busy. Protocol requests and tools that do not use the app remain independent. A timeout does not cancel disk I/O or restart the daemon.
+The daemon runs tool calls in isolated helper processes: two read/search workers, one serialized database-mutation worker, and one long-operation worker for model downloads and agent submissions. Each worker keeps its own model and index caches. Calls on one MCP connection can overlap; responses may arrive out of order and are matched by JSON-RPC ID. Protocol requests bypass tool workers.
+
+Read and search calls have a 120-second deadline, database mutations 30 minutes, and model downloads or agent submissions 60 minutes. A timed-out worker receives SIGKILL. If it exits promptly, the daemon reaps and replaces it. If the kernel leaves it in uninterruptible disk I/O, the daemon quarantines it and starts a replacement while keeping unreaped processes bounded. When a lane reaches that bound, queued calls receive an explicit unavailable error if no quarantined process has exited; calls are accepted again as soon as the kernel releases capacity. Other lanes and protocol requests remain independent. A timed-out mutation or agent submission may have completed or partially completed. Check its current state before retrying. Repeating an interrupted add with the same source settings resumes an initial sync that never committed; embed backfill and sync can be rerun.
 
 ## Direct file relationships
 

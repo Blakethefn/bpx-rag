@@ -4,10 +4,11 @@ use std::io::ErrorKind;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
-use std::sync::{atomic::AtomicBool, Arc, Mutex};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 use std::thread;
 
-use super::{paths, session};
+use super::{paths, session, worker::pool::WorkerPool};
 use crate::db;
 
 pub(crate) fn listen(project_dir: &Path) -> Result<()> {
@@ -18,8 +19,8 @@ pub(crate) fn serve_at(runtime: &Path, project_dir: &Path) -> Result<()> {
     db::create_private_dir(runtime)?;
     let socket = paths::socket(runtime);
     let listener = bind_listener(&socket)?;
-    let app = Arc::new(Mutex::new(None));
-    let search_busy = Arc::new(AtomicBool::new(false));
+    let workers = Arc::new(WorkerPool::start(project_dir));
+    let sessions = Arc::new(AtomicUsize::new(0));
     let _cleanup = SocketFile(socket);
     for incoming in listener.incoming() {
         let stream = match incoming {
@@ -29,16 +30,39 @@ pub(crate) fn serve_at(runtime: &Path, project_dir: &Path) -> Result<()> {
                 continue;
             }
         };
-        let app = Arc::clone(&app);
-        let search_busy = Arc::clone(&search_busy);
+        if !reserve_session(&sessions) {
+            eprintln!("[bpx-rag] client limit reached; rejecting connection");
+            continue;
+        }
+        let workers = Arc::clone(&workers);
+        let sessions = Arc::clone(&sessions);
         let project = project_dir.to_path_buf();
         thread::spawn(move || {
-            if let Err(error) = session::serve(stream, &project, &app, &search_busy) {
+            let _session = SessionCount(sessions);
+            if let Err(error) = session::serve(stream, &project, &workers) {
                 eprintln!("[bpx-rag] client: {error:#}");
             }
         });
     }
     Ok(())
+}
+
+const MAX_SESSIONS: usize = 64;
+
+fn reserve_session(sessions: &AtomicUsize) -> bool {
+    sessions
+        .fetch_update(Ordering::AcqRel, Ordering::Acquire, |current| {
+            (current < MAX_SESSIONS).then_some(current + 1)
+        })
+        .is_ok()
+}
+
+struct SessionCount(Arc<AtomicUsize>);
+
+impl Drop for SessionCount {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::AcqRel);
+    }
 }
 
 fn bind_listener(path: &Path) -> Result<UnixListener> {

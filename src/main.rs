@@ -25,6 +25,10 @@ use app::{RagApp, SearchOptions};
 use cli::{Cli, Commands};
 
 fn main() -> Result<()> {
+    if let Some(socket) = std::env::var_os(mcp::daemon::WORKER_ENV) {
+        std::env::remove_var(mcp::daemon::WORKER_ENV);
+        return mcp::daemon::run_worker(std::path::Path::new(&socket));
+    }
     let cli = Cli::parse();
     if cli.init {
         return config::Config::init_default();

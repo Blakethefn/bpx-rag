@@ -77,11 +77,6 @@ pub(super) fn dispatch(
     }
 }
 
-pub(super) fn uses_app(request: &Value) -> bool {
-    request["method"].as_str() == Some("tools/call")
-        && tools::tool_uses_app(request["params"]["name"].as_str().unwrap_or(""))
-}
-
 fn dispatch_tool(
     request: &Value,
     project_dir: &Path,
