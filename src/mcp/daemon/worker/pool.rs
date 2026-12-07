@@ -3,29 +3,29 @@ use serde_json::Value;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
-use std::thread;
 use std::time::Duration;
 
 use super::process::Process;
-use route::{deadline, lane};
+use route::lane;
 
 mod queue;
 mod response;
 mod route;
+mod runtime;
 use queue::{Call, Queue};
+use runtime::start_workers;
 
 const WORKERS: usize = 2;
 const QUEUE: usize = 16;
-const MAX_UNREAPED: usize = 2;
 
 pub(crate) trait WorkerProcess: Send {
     fn execute(&mut self, request: &Value, timeout: Duration) -> Result<Value>;
+    fn diagnose(&self, _context: String) {}
     fn terminate(&mut self);
     fn try_reap(&mut self) -> bool;
 }
-
 pub(crate) struct WorkerPool {
-    lanes: [Arc<Queue>; 3],
+    lanes: [Arc<Queue>; 4],
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -39,11 +39,7 @@ impl WorkerPool {
         let project = project_dir.to_path_buf();
         let factory: Arc<dyn Fn() -> Result<Box<dyn WorkerProcess>> + Send + Sync> =
             Arc::new(move || Process::spawn(&project));
-        Self::with_lanes([
-            (WORKERS, QUEUE),
-            (1, QUEUE),
-            (1, 4),
-        ], factory)
+        Self::with_lanes([(WORKERS, QUEUE), (1, QUEUE), (1, 4), (1, 4)], factory)
     }
 
     #[cfg(test)]
@@ -63,18 +59,36 @@ impl WorkerPool {
         timeout: Option<Duration>,
     ) -> Self {
         let queue_state = Queue::new(queue);
-        start_workers(
-            &queue_state,
-            workers,
-            Arc::clone(&factory),
-            "test",
-            timeout,
-        );
-        Self { lanes: std::array::from_fn(|_| Arc::clone(&queue_state)) }
+        start_workers(&queue_state, workers, Arc::clone(&factory), "test", timeout);
+        Self {
+            lanes: std::array::from_fn(|_| Arc::clone(&queue_state)),
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_test_lanes(
+        lanes: [(usize, usize); 4],
+        factories: [Arc<dyn Fn() -> Result<Box<dyn WorkerProcess>> + Send + Sync>; 4],
+        timeout: Option<Duration>,
+    ) -> Self {
+        let queues = lanes
+            .into_iter()
+            .zip(factories)
+            .map(|((workers, capacity), factory)| {
+                let queue = Queue::new(capacity);
+                start_workers(&queue, workers, factory, "test", timeout);
+                queue
+            })
+            .collect::<Vec<_>>();
+        let lanes = match queues.try_into() {
+            Ok(lanes) => lanes,
+            Err(_) => unreachable!("four worker lanes were provided"),
+        };
+        Self { lanes }
     }
 
     fn with_lanes(
-        lanes: [(usize, usize); 3],
+        lanes: [(usize, usize); 4],
         factory: Arc<dyn Fn() -> Result<Box<dyn WorkerProcess>> + Send + Sync>,
     ) -> Self {
         let queues = lanes.map(|(workers, capacity)| {
@@ -99,94 +113,5 @@ impl Drop for WorkerPool {
         for queue in &self.lanes {
             queue.close();
         }
-    }
-}
-
-fn supervise(
-    queue: Arc<Queue>,
-    factory: Arc<dyn Fn() -> Result<Box<dyn WorkerProcess>> + Send + Sync>,
-    timeout: Option<Duration>,
-) {
-    let mut process: Option<Box<dyn WorkerProcess>> = None;
-    let mut unreaped: Vec<Box<dyn WorkerProcess>> = Vec::new();
-    loop {
-        unreaped.retain_mut(|child| !child.try_reap());
-        if process.is_none() && unreaped.len() >= MAX_UNREAPED {
-            if queue.is_closed() {
-                return;
-            }
-            match queue.receive() {
-                Ok(Some(call)) => {
-                    unreaped.retain_mut(|child| !child.try_reap());
-                    if unreaped.len() < MAX_UNREAPED {
-                        queue.requeue(call);
-                    } else {
-                        response::error(
-                            &call,
-                            "worker capacity is unavailable while earlier helpers remain in kernel I/O; this request was not executed",
-                        );
-                    }
-                }
-                Ok(None) => {}
-                Err(()) => return,
-            }
-            continue;
-        }
-        let call = match queue.receive() {
-            Ok(Some(call)) => call,
-            Ok(None) => continue,
-            Err(()) => {
-                if let Some(mut process) = process {
-                    process.terminate();
-                }
-                for process in unreaped.iter_mut() {
-                    process.terminate();
-                }
-                return;
-            }
-        };
-        if process.is_none() {
-            process = match factory() {
-                Ok(worker) => Some(worker),
-                Err(error) => {
-                    eprintln!("[bpx-rag] could not start MCP tool worker: {error:#}");
-                    response::error(&call, "MCP tool worker could not start; retry the request");
-                    continue;
-                }
-            };
-        }
-        let worker = process.as_mut().expect("worker was started");
-        match worker.execute(
-            &call.request,
-            timeout.unwrap_or_else(|| deadline(&call.request)),
-        ) {
-            Ok(response) => response::success(&call, &response),
-            Err(error) => {
-                eprintln!("[bpx-rag] MCP tool worker failed: {error:#}");
-                response::failure(&call);
-                worker.terminate();
-                let mut failed = process.take().expect("failed worker exists");
-                if !failed.try_reap() {
-                    unreaped.push(failed);
-                }
-            }
-        }
-    }
-}
-
-fn start_workers(
-    queue: &Arc<Queue>,
-    workers: usize,
-    factory: Arc<dyn Fn() -> Result<Box<dyn WorkerProcess>> + Send + Sync>,
-    lane: &str,
-    timeout: Option<Duration>,
-) {
-    for index in 0..workers {
-        let queue = Arc::clone(queue);
-        let factory = Arc::clone(&factory);
-        thread::Builder::new()
-            .name(format!("bpx-rag-{lane}-worker-{index}"))
-            .spawn(move || supervise(queue, factory, timeout))
-            .expect("start MCP worker supervisor");
     }
 }

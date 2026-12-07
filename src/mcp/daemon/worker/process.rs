@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 
 use super::pool::WorkerProcess;
 
+mod diagnostics;
 mod io;
 
 const START_TIMEOUT: Duration = Duration::from_secs(10);
@@ -26,13 +27,19 @@ pub(super) struct Process {
     socket: PathBuf,
     terminated: bool,
     startup_error: Option<String>,
+    runtime: PathBuf,
 }
 
 impl Process {
     pub(super) fn spawn(project_dir: &Path) -> Result<Box<dyn WorkerProcess>> {
         let runtime = super::super::paths::resolve()?;
         let executable = std::env::current_exe().context("locate bpx-rag executable")?;
-        Ok(Box::new(Self::spawn_at(project_dir, &runtime, &executable, &[])?))
+        Ok(Box::new(Self::spawn_at(
+            project_dir,
+            &runtime,
+            &executable,
+            &[],
+        )?))
     }
 
     pub(crate) fn spawn_at(
@@ -90,18 +97,16 @@ impl Process {
             }
         };
         let (reader, writer) = match stream {
-            Some(stream) => {
-                match stream.try_clone() {
-                    Ok(writer) => {
-                        socket_cleanup.disarm();
-                        (Some(BufReader::new(stream)), Some(writer))
-                    }
-                    Err(error) => {
-                        startup_error = Some(format!("clone worker socket: {error}"));
-                        (None, None)
-                    }
+            Some(stream) => match stream.try_clone() {
+                Ok(writer) => {
+                    socket_cleanup.disarm();
+                    (Some(BufReader::new(stream)), Some(writer))
                 }
-            }
+                Err(error) => {
+                    startup_error = Some(format!("clone worker socket: {error}"));
+                    (None, None)
+                }
+            },
             None => (None, None),
         };
         Ok(Self {
@@ -111,6 +116,7 @@ impl Process {
             socket,
             terminated: false,
             startup_error,
+            runtime: runtime.to_path_buf(),
         })
     }
 
@@ -149,6 +155,12 @@ impl Drop for Process {
             thread::sleep(POLL);
         }
         self.cleanup();
+    }
+}
+
+impl Process {
+    pub(super) fn diagnose(&self, context: String) {
+        diagnostics::capture_async(&self.runtime, self.child.id(), context);
     }
 }
 

@@ -38,6 +38,10 @@ impl WorkerProcess for Process {
         }
     }
 
+    fn diagnose(&self, context: String) {
+        Process::diagnose(self, context);
+    }
+
     fn try_reap(&mut self) -> bool {
         self.reap()
     }

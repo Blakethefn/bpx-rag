@@ -76,6 +76,7 @@ fn timed_out_worker_process_is_killed_and_reaped() {
         socket,
         terminated: false,
         startup_error: None,
+        runtime: temp.path().to_path_buf(),
     };
     let request =
         json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"bpx_search"}});
