@@ -4,9 +4,12 @@ pub mod truncate;
 mod format;
 mod query;
 mod rerank;
+pub(crate) mod sort;
 
-pub(crate) use rerank::attach_relation_neighbors;
+#[cfg(test)]
 pub use query::run_query;
+pub(crate) use query::run_query_with_sort;
+pub(crate) use rerank::attach_relation_neighbors;
 
 use crate::search::profile::SearchProfile;
 

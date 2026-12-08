@@ -16,6 +16,7 @@ pub(super) fn search() -> Tool {
             "limit": { "type": "integer", "description": "Maximum results per query (1–50, default 10)." },
             "max_per_file": { "type": "integer", "description": "Preferred cap on passages returned from one file (1–50, default 1). Passages from one file are taken first, up to this number. If the other files cannot fill the results, the remaining slots take the next-best passages from the same file, so the cap is not strict." },
             "profile": { "type": "string", "enum": SearchProfile::input_names() },
+            "sort": { "type": "string", "enum": ["relevance", "date"], "description": "Result order. `date` sorts recent indexed file modification dates first; the default is relevance." },
             "explain": { "type": "boolean", "description": "Include ranking evidence for each result, what each retrieval layer did, and a warning first when vector retrieval is not running." },
             "count_only": { "type": "boolean", "description": "Return result count and token estimate without chunk text." }
         }),

@@ -81,6 +81,7 @@ fn main() -> Result<()> {
                     profile: args.profile.as_deref(),
                     explain: args.explain,
                     count_only: args.count_only,
+                    sort: args.sort,
                 },
             )?;
             println!("{output}");

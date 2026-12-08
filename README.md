@@ -73,7 +73,7 @@ cargo build --release --features gpu-cuda
 ```text
 bpx-rag init                                        write a default config if none exists; an existing file is left unchanged
 bpx-rag serve                                       start the MCP server on stdio
-bpx-rag search <query> [--source <source>] [--filter <key:value>] [--limit N] [--max-per-file N]
+bpx-rag search <query> [--source <source>] [--filter <key:value>] [--limit N] [--max-per-file N] [--sort relevance|date]
 bpx-rag add <path> --source <source> [--include <glob>]... [--exclude <glob>]...
 bpx-rag sync [--source <source>]
 bpx-rag status
@@ -107,7 +107,9 @@ A scope is set when a source is added. Invalid patterns fail immediately. The se
 
 Each top search result lists the files it links to or is linked from, as `related:` under the hit. Wikilink and frontmatter edges provide these links.
 
-By default each search returns at most one passage per file, so the results cover as many files as possible. To read several passages from one file, pass `--max-per-file N` on the CLI or `max_per_file` to `bpx_search` (1 to 50, default 1). The first pass keeps the best N passages of each file, in score order, until the limit is reached. If the other files do not supply enough passages to reach the limit, the remaining slots are filled with the next-best passages, including more from the same file. A cap is therefore a preference that applies while other files can fill the results. Output is ordered by score, as before. Ranking, candidate generation, and citations are unchanged.
+By default each search returns at most one passage per file, so the results cover as many files as possible. To read several passages from one file, pass `--max-per-file N` on the CLI or `max_per_file` to `bpx_search` (1 to 50, default 1). The first pass keeps the best N passages of each file, in score order, until the limit is reached. If the other files do not supply enough passages to reach the limit, the remaining slots are filled with the next-best passages, including more from the same file. A cap is therefore a preference that applies while other files can fill the limit. With the default relevance sort, output remains score-ordered and citations are unchanged.
+
+Use `bpx-rag search "deployment limits" --sort date` or `sort: "date"` with `bpx_search` to order relevant results by indexed file modification time, newest first. Date sorting searches a wider candidate pool before selecting the requested result limit; relevance remains the default. Results show `indexed modified: YYYY-MM-DD` so the sort basis is visible. Files without a recorded timestamp sort last. This uses the timestamp recorded at the last successful sync, so run `bpx-rag sync` or enable watch mode to index recent edits; the freshness label still marks results changed since indexing.
 
 The `language:<name>` filter matches source-file extensions for common languages as well as an optional YAML frontmatter `language` value. For example, `--filter language:rust` works on ordinary `.rs` files without requiring frontmatter or reindexing existing sources. Registered aliases include names such as `c++`/`cpp` and `c#`/`csharp`; unregistered safe names such as `nix` or `tf` match that extension. `.h` is intentionally included in both C and C++ filters because the extension is ambiguous.
 

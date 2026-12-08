@@ -10,15 +10,27 @@ use crate::knowledge::KnowledgeStore;
 
 use super::format::{count_summary, format_results, FormatInput, SnippetBudget};
 use super::rerank::{apply_graph_rerank, apply_knowledge_bias};
+use super::sort::{self, SortOrder};
 use super::{attach_relation_neighbors, QueryRequest};
 
 const RELATED_FILES_PER_RESULT: usize = 5;
 
+#[cfg(test)]
 pub fn run_query(
     request: QueryRequest<'_>,
     config: &Config,
     knowledge: &KnowledgeStore,
     count_only: bool,
+) -> Result<String> {
+    run_query_with_sort(request, config, knowledge, count_only, SortOrder::Relevance)
+}
+
+pub fn run_query_with_sort(
+    request: QueryRequest<'_>,
+    config: &Config,
+    knowledge: &KnowledgeStore,
+    count_only: bool,
+    sort_order: SortOrder,
 ) -> Result<String> {
     let explicit_profile = request.profile.is_explicit();
     let effective_query = if explicit_profile {
@@ -40,6 +52,10 @@ pub fn run_query(
     };
 
     let scoped = request.source.is_some() || request.knowledge_filter.is_some();
+    let report_limit = match sort_order {
+        SortOrder::Relevance => request.limit,
+        SortOrder::Date => request.limit.saturating_mul(5).min(250),
+    };
     let report = knowledge_search_report_with_policy(
         knowledge,
         &effective_query,
@@ -49,7 +65,7 @@ pub fn run_query(
             policy: LayerPolicy::default(),
             max_per_file: request.max_per_file,
         },
-        request.limit,
+        report_limit,
         &weights,
         request.snippet_bytes,
     )?;
@@ -77,11 +93,18 @@ pub fn run_query(
         }
     }
 
-    results.sort_by(|a, b| {
-        b.score
-            .partial_cmp(&a.score)
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
+    let mut dates = if sort_order == SortOrder::Date {
+        let dates = sort::indexed_dates(knowledge, &results)?;
+        sort::sort_recent(&mut results, &dates);
+        Some(dates)
+    } else {
+        results.sort_by(|a, b| {
+            b.score
+                .partial_cmp(&a.score)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+        None
+    };
     results.truncate(request.limit as usize);
     if !explicit_profile && !scoped && config.search.relation_neighbors > 0 {
         results = attach_relation_neighbors(
@@ -90,6 +113,13 @@ pub fn run_query(
             config.search.relation_neighbors,
             request.limit as usize,
         )?;
+    }
+
+    if sort_order == SortOrder::Date {
+        let updated_dates = sort::indexed_dates(knowledge, &results)?;
+        sort::sort_recent(&mut results, &updated_dates);
+        results.truncate(request.limit as usize);
+        dates = Some(updated_dates);
     }
 
     if count_only {
@@ -116,6 +146,8 @@ pub fn run_query(
         warnings: &warnings,
         layers: &layers,
         results: &results,
+        sort: sort_order,
+        dates: dates.as_ref(),
         related: &related,
         freshness: &freshness,
         budget: SnippetBudget {

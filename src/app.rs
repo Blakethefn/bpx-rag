@@ -5,6 +5,7 @@ use anyhow::Result;
 use crate::config::Config;
 use crate::knowledge::lock::FileLock;
 use crate::knowledge::{self, KnowledgeStore};
+use crate::search::sort::SortOrder;
 use crate::watch::{self, RunOutcome, WatchOptions};
 
 mod backfill;
@@ -38,6 +39,7 @@ pub struct SearchOptions<'a> {
     pub profile: Option<&'a str>,
     pub explain: bool,
     pub count_only: bool,
+    pub sort: SortOrder,
 }
 
 impl Default for SearchOptions<'_> {
@@ -50,6 +52,7 @@ impl Default for SearchOptions<'_> {
             profile: None,
             explain: false,
             count_only: false,
+            sort: SortOrder::Relevance,
         }
     }
 }

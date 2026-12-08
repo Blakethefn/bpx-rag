@@ -1,8 +1,10 @@
 use anyhow::Result;
+use std::collections::HashMap;
 
 use crate::knowledge::freshness::{Freshness, FreshnessState};
 use crate::knowledge::query::{KnowledgeSearchResult, LayerOutcome, LayerReport};
 use crate::search::profile::SearchProfile;
+use crate::search::sort::{self, SortOrder};
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct SnippetBudget {
@@ -60,6 +62,8 @@ pub(super) struct FormatInput<'a> {
     pub(super) warnings: &'a [String],
     pub(super) layers: &'a [LayerReport],
     pub(super) results: &'a [KnowledgeSearchResult],
+    pub(super) sort: SortOrder,
+    pub(super) dates: Option<&'a HashMap<i64, Option<i64>>>,
     pub(super) related: &'a [Vec<String>],
     pub(super) freshness: &'a [Freshness],
     pub(super) budget: SnippetBudget,
@@ -72,11 +76,16 @@ pub(super) fn format_results(input: FormatInput<'_>) -> String {
         warnings,
         layers,
         results,
+        sort,
+        dates,
         related,
         freshness,
         budget,
     } = input;
     let mut output = format!("### \"{original_query}\"\n");
+    if sort == SortOrder::Date {
+        output.push_str("Sort: date (newest indexed file modification first)\n");
+    }
     for warning in warnings {
         output.push_str(&format!("Warning: {warning}\n"));
     }
@@ -107,14 +116,26 @@ pub(super) fn format_results(input: FormatInput<'_>) -> String {
         let freshness_label = freshness
             .get(idx)
             .map_or_else(|| "unknown (not checked)".to_string(), Freshness::label);
+        let date_label = dates
+            .and_then(|dates| dates.get(&result.file_id))
+            .copied()
+            .flatten()
+            .and_then(sort::date_label)
+            .unwrap_or_else(|| "unknown".to_string());
+        let modified = if dates.is_some() {
+            format!(", indexed modified: {date_label}")
+        } else {
+            String::new()
+        };
         output.push_str(&format!(
-            "**[{}]** (source: {}, type: knowledge, file: {}, score: {:.4} (lines {}), freshness: {})\n{}\n{}{}\n\n",
+            "**[{}]** (source: {}, type: knowledge, file: {}, score: {:.4} (lines {}), freshness: {}{})\n{}\n{}{}\n\n",
             result.title,
             result.source_label,
             result.file_path,
             result.score,
             result.lines,
             freshness_label,
+            modified,
             result.why.compact_line(),
             related_line,
             snippet

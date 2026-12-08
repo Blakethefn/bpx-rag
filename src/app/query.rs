@@ -38,7 +38,7 @@ impl RagApp {
         {
             self.embedding_notice = Some(notice);
         }
-        let outcome = search::run_query(
+        let outcome = search::run_query_with_sort(
             QueryRequest {
                 query,
                 source: options.source,
@@ -57,6 +57,7 @@ impl RagApp {
             &self.config,
             &self.knowledge,
             options.count_only,
+            options.sort,
         )?;
         Ok(add_embedding_notice(
             outcome,

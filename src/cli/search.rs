@@ -1,5 +1,7 @@
 use clap::Args;
 
+use crate::search::sort::SortOrder;
+
 #[derive(Debug, Args)]
 pub struct SearchArgs {
     pub query: String,
@@ -18,6 +20,8 @@ pub struct SearchArgs {
     )]
     #[arg(long, default_value = "1", value_parser = clap::value_parser!(u32).range(1..=50))]
     pub max_per_file: u32,
+    #[arg(long, value_enum, default_value = "relevance")]
+    pub sort: SortOrder,
     #[arg(long)]
     pub profile: Option<String>,
     #[arg(

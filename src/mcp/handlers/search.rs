@@ -3,6 +3,7 @@ use serde_json::{json, Value};
 
 use super::parse;
 use crate::app::{RagApp, SearchOptions};
+use crate::search::sort::SortOrder;
 
 pub(crate) fn handle_search(args: &Value, app: &mut RagApp) -> Result<String> {
     let queries = if let Some(queries) = args["queries"].as_array() {
@@ -21,6 +22,11 @@ pub(crate) fn handle_search(args: &Value, app: &mut RagApp) -> Result<String> {
     if queries.is_empty() || queries.len() > 8 {
         return Err(anyhow!("provide `query` or 1–8 non-empty `queries`"));
     }
+    let sort = match args.get("sort") {
+        None | Some(Value::Null) => SortOrder::Relevance,
+        Some(Value::String(value)) => SortOrder::parse(Some(value))?,
+        Some(_) => return Err(anyhow!("`sort` must be `relevance` or `date`")),
+    };
     let options = SearchOptions {
         source: args["source"].as_str(),
         filter: args["filter"].as_str(),
@@ -35,6 +41,7 @@ pub(crate) fn handle_search(args: &Value, app: &mut RagApp) -> Result<String> {
         profile: args["profile"].as_str(),
         explain: args["explain"].as_bool().unwrap_or(false),
         count_only: args["count_only"].as_bool().unwrap_or(false),
+        sort,
     };
     let mut output = String::new();
     let mut count_results = Vec::new();
