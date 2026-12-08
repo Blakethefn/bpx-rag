@@ -1,6 +1,6 @@
 [package]
 name = "bpx-rag"
-version = "0.5.1"
+version = "0.5.2"
 edition = "2021"
 default-run = "bpx-rag"
 description = "Local-first hybrid RAG retrieval and file relationship analysis for coding agents"
