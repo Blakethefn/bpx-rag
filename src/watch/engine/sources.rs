@@ -12,6 +12,24 @@ use super::fail;
 use super::Engine;
 
 impl Engine {
+    pub(in crate::watch) fn reconcile_due(&mut self, interval: std::time::Duration) {
+        let now = unix_now();
+        let due: Vec<String> = self
+            .watched
+            .iter()
+            .filter(|(_, entry)| {
+                entry.state == SourceState::Watching
+                    && entry
+                        .reconciled_at
+                        .is_some_and(|last| now.saturating_sub(last) >= interval.as_secs() as i64)
+            })
+            .map(|(label, _)| label.clone())
+            .collect();
+        for label in due {
+            self.reconcile(&label);
+        }
+    }
+
     pub(in crate::watch) fn refresh_sources(&mut self) -> Result<()> {
         let wanted = self.store.watched_sources()?;
         let wanted_labels: BTreeSet<String> =

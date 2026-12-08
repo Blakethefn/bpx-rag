@@ -15,6 +15,8 @@ use super::{
     sibling, EmbedderLoader, SourceState, SourceStatus, WatchOptions, WatchStatus, CONFIG_POLL,
 };
 
+const FULL_SYNC_INTERVAL: Duration = Duration::from_secs(5 * 60);
+
 mod events;
 mod sources;
 
@@ -94,6 +96,7 @@ impl Engine {
                 });
             }
             self.retry_due();
+            self.reconcile_due(FULL_SYNC_INTERVAL);
             self.drain_events();
             if let Some(warning) = &self.disabled_warning {
                 return Ok(super::RunOutcome::Disabled {

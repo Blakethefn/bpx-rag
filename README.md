@@ -239,12 +239,12 @@ Edit mode allows a worker to change workspace files, with only one edit job per 
 
 `bpx-rag` is developed and tested on Linux. Watch mode uses Linux inotify events through the `notify` crate, and it has only been validated on local filesystems. It has these limits:
 
-- Changes made on another machine, or through a network or FUSE mount that does not deliver local filesystem events, are not seen. This includes NFS, SMB/CIFS, and Windows-mounted drives. Watch mode reconciles each source with a full sync when it starts, but it misses later edits made outside the local kernel. Run `bpx-rag sync` on such sources, or leave watch mode off for them.
+- Changes made on another machine, or through a network or FUSE mount that does not deliver local filesystem events, may take up to five minutes to appear. Watch mode reconciles each enabled source with a full sync when it starts and every five minutes afterward, in addition to reacting to local filesystem events.
 - inotify has per-user limits on instances (`fs.inotify.max_user_instances`, default 128) and watches (`fs.inotify.max_user_watches`). Desktop applications and editors share the instance limit. When it is used up, or a tree exceeds the watch limit, registration fails with `watch registration failed`, for example `Too many open files`. The source stays in an error state and is retried with backoff. `watch status` shows the error.
 - The writer lock and the watcher lease use `flock`. Network filesystems may not enforce it, so keep the data directory on a local filesystem.
 - The watcher lease and status file sit beside the database: `knowledge.db.watch.lock` and `knowledge.db.watch.status.json`. A process that cannot create or open the lease there, for example a sandbox with a read-only database directory, does not watch. `watch status` shows a warning for it. `watch status` still reads the lease, so it reports a watcher that is running elsewhere.
 - Only one watcher runs per database.
-- Watch mode is off by default for every source. `bpx-rag watch enable <source>` records that it should be kept in sync. `watch on` is still accepted. Neither command starts the watcher.
+- Watch mode is off by default for every source. `bpx-rag watch enable <source>` records that it should be kept in sync. `watch on` is still accepted. Neither command starts the watcher. `bpx-rag serve` starts the watcher in the MCP daemon, which reconciles enabled sources on startup and every five minutes.
 
 ## Upgrading an existing database
 

@@ -16,7 +16,7 @@ pub(super) const FINDINGS_LONG: &str = "Read stored unused-symbol and unreachabl
 
 pub(super) const WATCH_ENABLE_ABOUT: &str =
     "Record that a source should be kept in sync. Does not start the watcher";
-pub(super) const WATCH_ENABLE_LONG: &str = "Record that a source should be kept in sync. Does not start the watcher.\n\nA watcher that is already running picks the change up within a second or two. Start one with `watch run` or `bpx-rag serve`. `watch on` is still accepted.";
+pub(super) const WATCH_ENABLE_LONG: &str = "Record that a source should be kept in sync. Does not start the watcher.\n\nA watcher that is already running picks local file changes up within a second or two and performs a full reconciliation every five minutes. Start one with `watch run` or `bpx-rag serve`. `watch on` is still accepted.";
 
 pub(super) const WATCH_DISABLE_ABOUT: &str =
     "Record that a source should not be kept in sync. Does not stop the watcher";
